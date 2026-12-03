@@ -101,7 +101,7 @@
     <p><strong>Target Azure region:</strong> Central India · <strong>Infrastructure:</strong> Terraform · <strong>CI/CD:</strong> GitHub Actions</p>
   </header>
   <nav aria-label="Runbook contents">
-    <a href="#start">Start here</a><a href="#workflow">Team workflow</a><a href="#ishwa">M1 Ishwa</a>
+    <a href="#start">Start here</a><a href="#workflow">Team workflow</a><a href="#execution">End-to-end execution</a><a href="#ishwa">M1 Ishwa</a>
     <a href="#nisha">M2 Nisha</a><a href="#kamil">M3 Kamil</a><a href="#abinaya">M4 Abinaya</a>
     <a href="#mano">M5 Mano</a><a href="#release">Release & rollback</a><a href="#client-demo">Client demo</a><a href="#client-qa">Client Q&amp;A</a>
   </nav>
@@ -164,15 +164,15 @@ git switch -c feature/asset-registration</code></pre>
 ├── package.json
 ├── README.md
 └── PROJECT.md</code></pre>
-      <p class="small"><code>browser.spec.js</code> and <code>playwright.config.js</code> are additional files for a real browser-refresh persistence check (TC07). The root <code>package.json</code> is a small support file so Node can import the app's ES module in business tests. These additions support the required tree without changing the app/deployment folder structure. Never commit <code>node_modules/</code>, <code>terraform.tfvars</code>, Terraform state/plan files, deployment private keys, or credentials.</p>
+      <p class="small"><code>browser.spec.js</code>, <code>playwright.config.js</code>, the lockfile, and test package manifests are created by Kamil after the app is delivered and he has chosen the test approach. The tree shows the target layout, not a claim that those test files already exist. The root <code>package.json</code> is optional support if the chosen test setup needs it. Never commit <code>node_modules/</code>, <code>terraform.tfvars</code>, Terraform state/plan files, deployment private keys, or credentials.</p>
       <h3>File ownership map — who creates each file?</h3>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Owner</th><th>Create these files</th><th>Collaborate with</th></tr></thead>
           <tbody>
-            <tr><td>Ishwa (M1)</td><td><code>app/index.html</code>, <code>app/styles.css</code>, and the registration/search/dashboard/storage parts of <code>app/app.js</code></td><td>Ishwa is the primary owner of the shared app files. Nisha coordinates before changing <code>app.js</code>; Kamil agrees test selectors and function exports.</td></tr>
-            <tr><td>Nisha (M2)</td><td>Allocation, return, status and duplicate-prevention logic in the shared <code>app/app.js</code></td><td>Coordinate edits with Ishwa to avoid conflicting changes. Kamil tests the agreed functions.</td></tr>
-            <tr><td>Kamil (M3)</td><td><code>tests/package.json</code>, test files under <code>tests/</code>, root <code>package.json</code>, <code>.gitignore</code>, and all five files under <code>.github/workflows/</code> including <code>terraform.yml</code></td><td>Abinaya supplies/reviews Terraform CI requirements and Azure setting names. Mano supplies deployment secret names. Kamil never needs their secret values.</td></tr>
+            <tr><td>Ishwa (M1)</td><td><code>app/index.html</code>, <code>app/styles.css</code>, and the registration/search/dashboard/storage parts of <code>app/app.js</code></td><td>Ishwa is the primary owner of the shared app files. Nisha coordinates before changing <code>app.js</code>; after delivery, Kamil maps tests to the actual selectors and exports, if any.</td></tr>
+            <tr><td>Nisha (M2)</td><td>Allocation, return, status and duplicate-prevention logic in the shared <code>app/app.js</code></td><td>Coordinate edits with Ishwa to avoid conflicting changes. Kamil verifies behavior through whatever real functions or UI the app provides.</td></tr>
+            <tr><td>Kamil (M3)</td><td><code>tests/package.json</code>, <code>tests/asset-portal.spec.js</code>, <code>tests/browser.spec.js</code>, <code>tests/playwright.config.js</code>, root <code>package.json</code>, <code>.gitignore</code>, and all five files under <code>.github/workflows/</code> including <code>terraform.yml</code></td><td>First inspect the actual app files and agree the test contract with Ishwa/Nisha. Abinaya supplies/reviews Terraform CI requirements; Mano supplies deployment setting names. Kamil never needs secret values.</td></tr>
             <tr><td>Abinaya (M4)</td><td><code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, <code>terraform.tfvars.example</code></td><td>Kamil owns <code>.github/workflows/terraform.yml</code>. Abinaya gives Kamil backend names, Azure tenant/subscription details and required permissions, then checks the Terraform workflow matches them.</td></tr>
             <tr><td>Mano (M5)</td><td><code>scripts/setup-webserver.sh</code>, <code>scripts/deploy-release.sh</code></td><td>Abinaya supplies VM connection details; Kamil wires the workflow to Mano's GitHub Environment variable/secret names.</td></tr>
             <tr><td>Team / Kamil coordinates</td><td><code>README.md</code>, <code>PROJECT.md</code></td><td>Each owner contributes their tested instructions and evidence; Kamil consolidates project-level documentation.</td></tr>
@@ -241,12 +241,77 @@ git push -u origin feature/short-task-name
       <p class="small">If your branch already exists, use <code>git switch feature/short-task-name</code> and <code>git pull</code>; do not create it again. Keep each PR focused on one task.</p>
     </section>
 
+    <section id="execution">
+      <h2>End-to-End Git Workflow and Team Execution Story</h2>
+      <p>This project starts with an existing GitHub repository and only a <code>main</code> branch. The application code is being developed by team members, so workflows and tests must be introduced in an order that reflects what actually exists—not assume unfinished code or tests.</p>
+      <h3>The team’s chronological delivery story</h3>
+      <ol>
+        <li><strong>Kamil establishes the integration branch.</strong> He clones the repository, creates <code>develop</code> from current <code>main</code>, and pushes it. This is the one-time shared branch setup; it is not an application release.</li>
+        <li><strong>Kamil creates the first lightweight workflow.</strong> From <code>develop</code>, he creates <code>feature/testing-cicd</code> and adds <code>.github/workflows/pr-check.yml</code>. Initially it checks only whitespace in changed lines; it must not require unfinished application files/tests or guessed APIs. Kamil pushes the branch and waits for the feature-push check.</li>
+        <li><strong>Kamil opens his own workflow PR manually.</strong> After his push check passes, he creates a PR from <code>feature/testing-cicd</code> to <code>develop</code>. Because this workflow is not yet on the base branch, the initial PR uses the green push check plus a different teammate's manual review. After merge, the workflow can validate later PRs. The author never approves their own PR.</li>
+        <li><strong>Everyone creates their own feature branch from the now-published <code>develop</code>.</strong> Ishwa uses <code>feature/asset-registration</code>; Nisha uses <code>feature/asset-allocation</code>; Abinaya uses <code>feature/terraform-azure</code>; Mano uses <code>feature/deployment-webserver</code>. No one pushes feature work directly to <code>develop</code> or <code>main</code>.</li>
+        <li><strong>Ishwa and Nisha bring their already-generated app code into Git.</strong> Their app files are <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>. They inspect their generated output, copy the implementation into these repository paths, run it locally, commit, and push their own branches. Ishwa and Nisha coordinate because they may both need to change <code>app/app.js</code>; if one PR merges first, the other updates from <code>develop</code>, resolves any conflicts, and runs the checks again.</li>
+        <li><strong>Abinaya and Mano work in parallel on separate areas.</strong> Abinaya adds Terraform files and coordinates with the subscription owner; Kamil owns the Actions YAML. After Abinaya provides the Azure/backend names, Kamil adds <code>terraform.yml</code>; after Mano provides deployment setting names, Kamil completes <code>deploy.yml</code> and <code>rollback.yml</code>. Mano adds the two <code>scripts/</code> files and waits for Abinaya’s VM handoff before running the server setup. Azure accounts may differ, but the approved tenant/subscription target and access must be coordinated.</li>
+        <li><strong>Each contributor pushes a feature branch.</strong> The branch author commits their work and runs <code>git push</code>. GitHub Actions automatically runs <code>pr-check.yml</code> for a matching feature push. A push does <em>not</em> create a Pull Request.</li>
+        <li><strong>Use the check result to decide the next step.</strong> If validation fails, the author reads the log, fixes the code or workflow on the same feature branch, commits, and pushes again. GitHub reruns the check. If it passes, the author manually opens a PR with base <code>develop</code> and compare set to their feature branch.</li>
+        <li><strong>A teammate reviews the PR.</strong> The reviewer checks the diff, requirements, secrets, and validation results and leaves approval or requested changes. If changes are requested, the author updates the same branch and pushes; the PR updates and checks run again. A different authorized reviewer approves after the changes are satisfactory.</li>
+        <li><strong>Merge reviewed PRs into <code>develop</code>.</strong> Merge only when required checks pass and human review is complete. After each merge, other open branches should update from <code>develop</code> and re-run checks, especially when shared application files changed.</li>
+        <li><strong>Kamil writes the business tests after inspecting the merged app.</strong> He reviews the actual application implementation, identifies the available functions/data model, UI selectors, and browser persistence mechanism, then writes test cases against those real interfaces. Only after the tests are implemented and pass does the team rely on <code>test.yml</code> as a required full-suite PR check.</li>
+        <li><strong>Promote an integrated release through a second PR.</strong> When app, tests, Terraform, and server scripts are ready, the team opens a PR from <code>develop</code> to <code>main</code>. Required tests and review run again. After merge, <code>deploy.yml</code> runs its test job and deploys only if it passes (<code>deploy.needs: test</code>); then the team checks health and publishes the release.</li>
+      </ol>
+      <h3>Decision path: feature push, PR, and review</h3>
+      <pre><code>Kamil creates develop from main
+        ↓
+Kamil creates pr-check.yml → push feature/testing-cicd
+        ↓
+Kamil's push validation passes → Kamil manually opens PR to develop
+        ↓
+Another teammate reviews
+        ↓
+Review approved?
+  ├─ NO → Author addresses comments → pushes update → checks run again → review again
+  └─ YES → Merge PR into develop
+                 ↓
+       Members create feature branches from develop
+                 ↓
+       Push feature code → pr-check.yml runs automatically
+                 ↓
+       PR validation passed?
+         ├─ NO → Fix code → push again → pr-check.yml reruns
+         └─ YES → Branch author manually creates PR to develop
+                         ↓
+                  Another teammate reviews
+                         ↓
+                  Review approved?
+                    ├─ NO → Address comments → update same PR → checks/review repeat
+                    └─ YES → Merge to develop
+                                  ↓
+                         develop → main PR
+                                  ↓
+                   Full tests pass + approval → merge
+                                  ↓
+               deploy.yml test passes? → Deploy / Block deploy</code></pre>
+      <div class="notice warning"><strong>Why Actions does not approve a PR:</strong> GitHub Actions reports automated check results; it does not provide independent human judgment about design, scope, user impact, or whether the change is appropriate. A green check is evidence that automation passed—not approval. The PR author creates the PR, and a different authorized teammate reviews and approves it. Repository branch rules enforce that separation.</div>
+      <h3>How Kamil Creates Test Cases</h3>
+      <p>Ishwa and Nisha have already generated application code. Kamil must not invent function names, object fields, DOM IDs, test selectors, or a storage key before seeing it. The known repository destinations are <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>; the exact implementation inside those files must be discovered from the code they deliver.</p>
+      <ol>
+        <li><strong>Wait for code to be pushed.</strong> Ishwa and Nisha put their generated code in the named <code>app/</code> files, commit it on their own feature branches, push, and open reviewed PRs to <code>develop</code>. Kamil can prepare a test plan while they work, but does not write tests that assume unavailable APIs.</li>
+        <li><strong>Inspect the actual implementation after it is available.</strong> Read all three app files, run the portal, and trace the real UI actions. Record the actual function names/exports if present, the actual asset/allocation object fields, validation behavior, HTML labels/IDs or accessible selectors, and whether persistence is implemented with <code>localStorage</code> (including the real key) or another mechanism.</li>
+        <li><strong>Map each requirement to an observable result.</strong> Write a short table in the test issue/PR notes: requirement → actual screen/action or function → expected result → test style. Use unit tests only if the delivered code exposes testable functions; otherwise test through the actual browser UI. Do not change working app APIs just to match a guessed example.</li>
+        <li><strong>Create the agreed test files after discovery.</strong> Kamil owns <code>tests/asset-portal.spec.js</code> for the business requirements and <code>tests/browser.spec.js</code> for a real reload/persistence check, plus <code>tests/playwright.config.js</code> and <code>tests/package.json</code> as needed. The test code should use the exact selectors and exports found in the app, not illustrative IDs from a guide.</li>
+        <li><strong>Verify the seven required outcomes.</strong> TC01 registration creates and displays a valid asset; TC02 search finds a matching asset; TC03 allocation records the employee; TC04 return makes the asset available; TC05 status changes correctly; TC06 a second active allocation is rejected; TC07 after creating an asset, refreshing the same isolated browser context retains it.</li>
+        <li><strong>Run tests locally and iterate with M1/M2.</strong> If the UI has no stable accessible selector, ask Ishwa/Nisha to add a label or suitable selector based on the actual markup. If a business rule fails, report the observed behavior and coordinate a fix with the app owner; do not make a test pass by weakening the requirement.</li>
+        <li><strong>Wire the real test command into <code>test.yml</code>.</strong> Run the exact command on a clean checkout, then enable it for PRs targeting <code>develop</code> and <code>main</code>. Full tests should not block early feature work before the app and matching test suite exist; once ready, a PR failure blocks merge and a failure on the main deployment test blocks deploy.</li>
+      </ol>
+      <div class="notice success"><strong>Testing principle:</strong> the requirements define <em>what</em> must be verified; Ishwa and Nisha’s delivered code determines <em>how</em> Kamil writes each test. The guide intentionally does not prescribe app function names, DOM IDs, or a storage key.</div>
+    </section>
+
     <section id="ishwa">
       <h2>M1 · Ishwa — registration, search & dashboard</h2>
       <p><strong>Your goal:</strong> deliver a usable asset catalog. Coordinate the shared data shape with Nisha before either person builds on it.</p>
       <ol>
         <li>Start a branch: <code>feature/asset-registration</code>.</li>
-        <li>Create <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>. Put form labels and accessible controls in HTML, visual styling in CSS, and application behavior in JavaScript. Load the script with <code>&lt;script type="module" src="app.js"&gt;&lt;/script&gt;</code> so Node tests can import pure business functions.</li>
+        <li>Create <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>. Put accessible controls in HTML, visual styling in CSS, and application behavior in JavaScript. Use clear labels and predictable user-facing behavior; Kamil will inspect the delivered implementation before choosing test selectors or imports.</li>
         <li>Build registration fields: Asset ID, type (Laptop/Desktop/Monitor/Other), manufacturer, model, and purchase date. Validate required fields and reject duplicate Asset IDs.</li>
         <li>Generate or validate a unique ID before saving. Show a clear success or validation message; never silently discard an asset.</li>
         <li>Add search by ID, type, manufacturer, model, status, and employee where available. Make filtering case-insensitive.</li>
@@ -254,22 +319,8 @@ git push -u origin feature/short-task-name
         <li>Save after every successful change and load saved data on page startup. Test a browser refresh before requesting review.</li>
         <li>Commit, push, and open a PR into <code>develop</code>. Ask Nisha to review the shared asset fields and Kamil to confirm the test command.</li>
       </ol>
-      <h3>Persistence pattern for <code>app/app.js</code></h3>
-      <pre><code>const STORAGE_KEY = "itg-assets-v1";
-
-function loadAssets() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  return saved ? JSON.parse(saved) : [];
-}
-
-function saveAssets(assets) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(assets));
-}
-
-let assets = loadAssets();
-// After a validated registration, update the list then call saveAssets(assets).
-// Render the list/dashboard from this same in-memory list.</code></pre>
-      <p class="small">In production, surface a visible error if storage is unavailable or corrupt; the example logs the issue so it is not silently hidden. Do not overwrite or reset saved records during page load.</p>
+      <h3>Persistence requirement for <code>app/app.js</code></h3>
+      <p>Persist valid changes in the browser so data remains after refresh, and report storage errors visibly. The implementation may choose the storage key and helper names; document those actual choices in the code and hand them to Kamil during the test review. Do not reset saved data on page load.</p>
       <p class="small">Node's built-in test runner can cover storage helper logic with a stub, but it does not create a real browser refresh. For TC07, use a browser end-to-end check (for example Playwright): add an asset, reload the page, and assert the asset remains visible. Report that this is per-browser-profile persistence.</p>
       <h3>Ready-for-review checklist</h3>
       <ul class="checklist"><li>Empty form does not create an asset.</li><li>Duplicate ID is rejected.</li><li>Valid asset appears in the list and dashboard.</li><li>Search finds matching assets and shows a useful empty result.</li><li>Refresh keeps registered assets.</li><li>Mobile layout is readable; labels are connected to inputs.</li></ul>
@@ -279,8 +330,8 @@ let assets = loadAssets();
       <h2>M2 · Nisha — allocation, return & status rules</h2>
       <p><strong>Your goal:</strong> enforce the one-asset/one-active-allocation rule in the application logic, not only by hiding a button.</p>
       <ol>
-        <li>Start a branch: <code>feature/asset-allocation</code>. Pull the latest <code>develop</code> before starting.</li>
-        <li>Agree with Ishwa on one asset object shape. Use <code>id</code> as the Asset ID property and one status vocabulary: <code>Available</code>, <code>Allocated</code>, <code>Under Maintenance</code>, <code>Retired</code>.</li>
+        <li>Start a branch: <code>feature/asset-allocation</code>. Pull the latest <code>develop</code> before starting and coordinate changes to the shared <code>app/app.js</code> file with Ishwa.</li>
+        <li>Agree with Ishwa on the asset data shape the delivered application will use, and use one status vocabulary: <code>Available</code>, <code>Allocated</code>, <code>Under Maintenance</code>, <code>Retired</code>. Tell Kamil the actual field names after implementation.</li>
         <li>Add allocation fields Employee ID and Employee Name. Require both before saving.</li>
         <li>Before allocation, find the asset by ID and verify its status is <code>Available</code> and it has no active allocation. If either check fails, reject the action and show why.</li>
         <li>On successful allocation, record the employee and mark the asset <code>Allocated</code>. Persist immediately.</li>
@@ -288,25 +339,8 @@ let assets = loadAssets();
         <li>Allow a status change only when it does not contradict an active allocation. For example, reject retiring an asset while it is allocated until it is returned.</li>
         <li>Add positive and negative tests with Kamil, then commit, push, and open a PR into <code>develop</code>.</li>
       </ol>
-      <h3>Core duplicate-prevention logic</h3>
-      <pre><code>export function allocateAsset(assets, assetId, employeeId, employeeName) {
-  const asset = assets.find(item =&gt; item.id === assetId);
-  if (!asset) throw new Error("Asset not found.");
-  if (!employeeId.trim() || !employeeName.trim()) {
-    throw new Error("Employee ID and employee name are required.");
-  }
-  if (asset.status !== "Available" || asset.activeAllocation) {
-    throw new Error("Asset is not available for allocation.");
-  }
-
-  asset.activeAllocation = {
-    employeeId: employeeId.trim(),
-    employeeName: employeeName.trim(),
-    allocatedAt: new Date().toISOString()
-  };
-  asset.status = "Allocated";
-  return assets;
-}</code></pre>
+      <h3>Duplicate-allocation behavior</h3>
+      <p>Before saving an allocation, verify the selected asset is available and has no current active allocation according to the actual data model. If the requirement fails, show a clear rejection and leave the existing allocation unchanged. Kamil tests that behavior through the actual app API or UI after reviewing the implementation; this guide does not prescribe a function name or object layout.</p>
       <div class="notice warning"><strong>Browser-only limitation:</strong> <code>localStorage</code> cannot provide a reliable shared lock between different browsers/devices. This project prevents a second active allocation within the app's saved data in one browser. True multi-user allocation enforcement requires a server-side database/API.</div>
       <h3>Minimum business-rule tests</h3>
       <ul class="checklist"><li>Available asset can be allocated to a named employee.</li><li>Allocated asset cannot be allocated again.</li><li>Missing employee ID or name blocks allocation.</li><li>Unknown Asset ID is reported.</li><li>Return clears the active allocation and sets Available.</li><li>Returning an asset with no active allocation is rejected.</li><li>Invalid status transitions are blocked.</li></ul>
@@ -317,23 +351,15 @@ let assets = loadAssets();
       <p><strong>Your goal:</strong> make every change verifiable and ensure a failing test can never reach deployment.</p>
       <ol>
         <li>Clone the repository and create/publish <code>develop</code> if missing (commands in Start Here).</li>
-        <li>Agree with Ishwa and Nisha on the test interface and command before writing workflows. Keep test files in <code>tests/</code> as required.</li>
-        <li>Add a root <code>package.json</code> containing <code>{"private":true,"type":"module"}</code> so Node treats <code>app/app.js</code> as an ES module when tests import it. Create <code>tests/package.json</code>; Node's built-in test runner is enough for pure business-logic tests:</li>
+        <li>Start Kamil's own branch <code>feature/testing-cicd</code> from <code>develop</code>, then create the lightweight <code>.github/workflows/pr-check.yml</code> first. It must not depend on unfinished business tests or assumed app APIs.</li>
+        <li>Push that branch, confirm its validation passes, and manually open a PR to <code>develop</code>. Have another teammate review it. After it merges, the lightweight workflow is available for future feature branches.</li>
+        <li>Wait until Ishwa and Nisha push their already-generated app into <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>, and the reviewed app PRs merge into <code>develop</code>.</li>
+        <li>Inspect the actual code and run the portal. Identify available functions/exports, data structures, labels/IDs or accessible selectors, and the real browser storage mechanism before choosing test style or writing selectors.</li>
+        <li>Then create <code>tests/package.json</code>, root <code>package.json</code> if needed, <code>tests/asset-portal.spec.js</code>, <code>tests/browser.spec.js</code>, and <code>tests/playwright.config.js</code>. Write tests against the delivered functions and UI—not APIs or selectors imagined in advance.</li>
+        <li>Run the actual test command locally and on a clean checkout. Only after the suite passes should <code>test.yml</code> run the full tests on PRs to <code>develop</code> and <code>main</code> and be made a required check.</li>
+        <li>Protect branches with required PR review and checks. Review other members' changes, but never approve your own PR.</li>
       </ol>
-      <pre><code>{
-  "private": true,
-  "type": "module"
-}</code></pre>
-      <pre><code>{
-  "name": "itg-asset-portal-tests",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "node --test asset-portal.spec.js &amp;&amp; playwright test browser.spec.js"
-  }
-}</code></pre>
-      <p class="small">Install the browser test runner with <code>npm install --save-dev @playwright/test</code> from <code>tests/</code>, commit the generated <code>package-lock.json</code>, and add <code>tests/browser.spec.js</code> plus Playwright's web-server configuration. The browser test must open the real app, create an asset, reload, and confirm the asset remains. The full suite runs only when a PR targets develop or main; feature pushes run the lightweight repository check. Keep unfinished implementation in progress or a draft PR; do not merge until the full suite passes.</p>
-      <div class="notice warning"><strong>First CI PR:</strong> this repository is being bootstrapped and does not yet contain <code>app/</code>, the business exports, or all required files. Draft the workflows while the team builds, but refresh Kamil's feature branch from <code>develop</code> and open its PR only after Ishwa/Nisha's app API/UI and the required tree are present. The first full run must pass before branch protection requires it. This is a one-time bootstrap ordering note; once CI is active, every PR to develop/main runs the full suite.</div>
+      <div class="notice warning"><strong>Staged CI rollout:</strong> the initial <code>pr-check.yml</code> validates basic repository hygiene and can run before app code is complete. Add the full business-test workflow only after Kamil has inspected the delivered app and implemented matching tests; this avoids failing PRs because of guessed or unfinished code.</div>
       <h3><code>tests/playwright.config.js</code> for the static app</h3>
       <pre><code>import { defineConfig } from "@playwright/test";
 
@@ -350,111 +376,15 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI
   }
 });</code></pre>
-      <h3><code>tests/browser.spec.js</code> persistence check (agree these test IDs with Ishwa)</h3>
-      <pre><code>import { test, expect } from "@playwright/test";
-
-test("registered asset remains after browser refresh", async ({ page }) =&gt; {
-  await page.goto("/");
-  await page.getByTestId("asset-type").selectOption("Laptop");
-  await page.getByTestId("asset-manufacturer").fill("Demo Manufacturer");
-  await page.getByTestId("asset-model").fill("Demo Model");
-  await page.getByTestId("asset-purchase-date").fill("2026-01-15");
-  await page.getByTestId("register-asset").click();
-
-  const generatedId = await page.getByTestId("asset-id-display").textContent();
-  expect(generatedId).toBeTruthy();
-  await expect(page.getByTestId(`asset-row-${generatedId}`)).toBeVisible();
-
-  await page.reload();
-  await expect(page.getByTestId(`asset-row-${generatedId}`)).toBeVisible();
-});</code></pre>
-      <p class="small">These selectors are an agreed UI contract, not facts about the current app until Ishwa implements them. Keep generated IDs safe for use in test IDs (or use a stable asset row selector and locate it by text). The test intentionally uses a disposable browser context so demo records do not leak into a presenter's normal browser.</p>
-      <ol start="4">
-        <li>Create <code>tests/asset-portal.spec.js</code> and include TC01–TC06: registration, search, allocation, return, status update, and duplicate prevention. Tests must call real application business logic and fail on incorrect behavior. Add a real browser end-to-end test for TC07 persistence across refresh; a Node-only unit test is not evidence of a browser refresh.</li>
-        <li>Add <code>.github/workflows/pr-check.yml</code> for push and PR validation. Add <code>.github/workflows/test.yml</code> for PRs targeting <code>develop</code> and <code>main</code>.</li>
-        <li>Confirm that the test workflow succeeds on a clean checkout before requiring its check in branch rules.</li>
-        <li>In GitHub → Settings → Rules/Branches, protect <code>main</code> and <code>develop</code>: require a PR, at least one approval, and passing status checks; block force-pushes and deletion.</li>
-        <li>Review PRs for scope, tests, secrets, and workflow status. Do not approve your own PR.</li>
-      </ol>
-      <h3><code>tests/asset-portal.spec.js</code> — paste the complete TC01–TC06 suite</h3>
-      <p class="small">Before committing, Ishwa and Nisha must implement these named pure-function exports in <code>app/app.js</code> using the signatures below. Kamil agrees this interface with them first; this keeps CI testing the actual application rules instead of a duplicate test-only implementation.</p>
-      <pre><code>import { test } from "node:test";
-import assert from "node:assert/strict";
-import {
-  registerAsset,
-  searchAssets,
-  allocateAsset,
-  returnAsset,
-  updateAssetStatus
-} from "../app/app.js";
-
-function freshAssets() {
-  return [];
-}
-
-function asset(overrides = {}) {
-  return {
-    id: "LAP-001",
-    type: "Laptop",
-    manufacturer: "Demo Manufacturer",
-    model: "Demo Model",
-    purchaseDate: "2026-01-15",
-    status: "Available",
-    activeAllocation: null,
-    ...overrides
-  };
-}
-
-test("TC01: registers a valid asset", () =&gt; {
-  const assets = freshAssets();
-  registerAsset(assets, asset());
-  assert.equal(assets.length, 1);
-  assert.equal(assets[0].id, "LAP-001");
-  assert.equal(assets[0].status, "Available");
-});
-
-test("TC02: finds an asset with a case-insensitive search", () =&gt; {
-  const assets = [asset()];
-  assert.deepEqual(searchAssets(assets, "demo model"), [assets[0]]);
-  assert.deepEqual(searchAssets(assets, "missing"), []);
-});
-
-test("TC03: allocates an available asset to an employee", () =&gt; {
-  const assets = [asset()];
-  allocateAsset(assets, "LAP-001", "E-100", "Asha");
-  assert.equal(assets[0].status, "Allocated");
-  assert.deepEqual(
-    { employeeId: assets[0].activeAllocation.employeeId,
-      employeeName: assets[0].activeAllocation.employeeName },
-    { employeeId: "E-100", employeeName: "Asha" }
-  );
-});
-
-test("TC04: returns an allocated asset", () =&gt; {
-  const assets = [asset({
-    status: "Allocated",
-    activeAllocation: { employeeId: "E-100", employeeName: "Asha" }
-  })];
-  returnAsset(assets, "LAP-001");
-  assert.equal(assets[0].status, "Available");
-  assert.equal(assets[0].activeAllocation, null);
-});
-
-test("TC05: changes status when no allocation conflicts", () =&gt; {
-  const assets = [asset()];
-  updateAssetStatus(assets, "LAP-001", "Under Maintenance");
-  assert.equal(assets[0].status, "Under Maintenance");
-});
-
-test("TC06: blocks a second active allocation", () =&gt; {
-  const assets = [asset()];
-  allocateAsset(assets, "LAP-001", "E-100", "Asha");
-  assert.throws(
-    () =&gt; allocateAsset(assets, "LAP-001", "E-200", "Ravi"),
-    /not available/i
-  );
-});</code></pre>
-      <p class="small">The required signatures are <code>registerAsset(assets, asset)</code>, <code>searchAssets(assets, query)</code>, <code>allocateAsset(assets, assetId, employeeId, employeeName)</code>, <code>returnAsset(assets, assetId)</code>, and <code>updateAssetStatus(assets, assetId, status)</code>. Each mutator updates and returns the same array; invalid actions throw an Error with a useful message. Keep browser startup behind <code>typeof document !== "undefined"</code> so Node imports remain safe. TC07 is the separate real-browser refresh test. PRs to develop/main run the suite; feature pushes run only the lightweight repository check. The develop-to-main PR and main deployment run tests again.</p>
+      <h3><code>tests/browser.spec.js</code> — create the persistence test after UI review</h3>
+      <p>Inspect <code>app/index.html</code> and run the actual portal first. Use its real accessible labels or selectors to register an asset through the interface, refresh the same isolated browser context, and assert the asset remains visible. Inspect <code>app/app.js</code> to learn the real persistence mechanism and storage key; do not assume test IDs or key names from examples.</p>
+      <p>After the actual browser test and business cases have been implemented and pass locally, configure <code>tests/package.json</code> with the matching test command and add <code>.github/workflows/test.yml</code> below. This workflow is a follow-up, not part of Kamil's initial lightweight-workflow PR.</p>
+      <h3><code>tests/asset-portal.spec.js</code> — write tests against the delivered implementation</h3>
+      <p class="small">Do not copy an assumed function signature or data shape from an example. Kamil first inspects the actual app files and tests only the functions, fields, and behaviors that the implementation really exposes.</p>
+      <pre><code>// Discover the actual imports and test setup from the delivered app.
+// Kamil writes TC01-TC06 here after inspecting the real app implementation.
+// Test actual exports if they exist; otherwise exercise the browser UI.</code></pre>
+      <p class="small">TC01–TC06 are requirement labels, not prescribed function names. The actual tests must align with implemented code and real interface behavior. Run full tests on PRs to <code>develop</code>/<code>main</code> after this suite is ready; feature pushes run only lightweight validation. A develop-to-main PR and main deployment run tests again.</p>
       <h3><code>.github/workflows/pr-check.yml</code></h3>
       <pre><code>name: PR validation
 on:
@@ -471,16 +401,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check required project files
+        with:
+          fetch-depth: 0
+      - name: Check changed lines for whitespace errors
         run: |
-          test -f app/index.html
-          test -f app/styles.css
-          test -f app/app.js
-          test -f tests/package.json
-          test -f tests/asset-portal.spec.js
-          test -d terraform
-          test -d scripts</code></pre>
-      <p class="small">This lightweight check runs on feature pushes. Enable the full required-file list only after the baseline PR has added the required structure, or the initial bootstrap PR will fail. It deliberately does not run functional tests on every feature push.</p>
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git diff --check "origin/$GITHUB_BASE_REF...$GITHUB_SHA"
+          else
+            git diff --check "$GITHUB_SHA^" "$GITHUB_SHA"
+          fi</code></pre>
+      <p class="small">This intentionally lightweight check works before all team files exist. It catches whitespace errors but does not claim to validate business behavior; the full business suite belongs in <code>test.yml</code> after Kamil has inspected the delivered app and written tests against it.</p>
       <h3>Kamil's exact file creation steps</h3>
       <ol>
         <li>In VS Code, choose <strong>File → Open Folder</strong> and select the cloned <code>ITG-DEVOPS-004-ITG-004-</code> folder. Open <strong>Terminal → New Terminal</strong> and run <code>git status</code> to confirm the terminal is at the repository root.</li>
@@ -490,11 +420,16 @@ jobs:
 git switch develop
 git pull origin develop
 git switch -c feature/testing-cicd
-mkdir -p .github/workflows tests</code></pre>
+mkdir -p .github/workflows</code></pre>
       <ol start="3">
-        <li>In VS Code Explorer create the files at the exact paths shown below. Paste the corresponding code blocks, save, run checks locally, commit, push <code>feature/testing-cicd</code>, and manually open a PR with base <code>develop</code>.</li>
+        <li>Create only <code>.github/workflows/pr-check.yml</code> first. Commit and push, confirm the branch check passes, then manually open a PR to <code>develop</code>. After the app is delivered and reviewed, create the test files and full-test workflow in a follow-up change.</li>
       </ol>
-      <h3><code>.github/workflows/test.yml</code></h3>
+      <pre><code>git add .github/workflows/pr-check.yml
+git commit -m "Add lightweight feature branch validation"
+git push -u origin feature/testing-cicd
+# Wait for the push check to pass, then manually open a PR:
+# base = develop; compare = feature/testing-cicd</code></pre>
+      <h3>Follow-up: <code>.github/workflows/test.yml</code> after tests are ready</h3>
       <pre><code>name: Automated tests
 on:
   pull_request:
@@ -982,8 +917,8 @@ jobs:
       <p class="small">This deliberately runs only unauthenticated fmt/init/validate on PRs. The authenticated plan runs after a reviewed Terraform change reaches <code>main</code> and uses a dedicated <code>terraform-plan</code> GitHub Environment with a least-privilege Azure plan identity via OIDC (plus the backend permissions needed to read state/manage its lock). Configure its federated credential to trust only this repository and the intended branch/environment. It publishes the exact binary plan reviewed in the Actions log; treat that short-lived artifact as sensitive because plans can contain values, restrict access, and do not download/share it casually. The apply job uses a separate write-enabled identity and is held at the <code>terraform-apply</code> Environment approval gate; require an authorized infrastructure operator to approve after reviewing the plan-job log. It applies the same plan artifact rather than silently recalculating a different plan. Configure the remote backend before running either job; both jobs must initialize the exact same backend/key. Never commit <code>.tfstate</code>. Check GitHub plan support for required Environment reviewers.</p>
       <h3>GitHub checks and PR rules: exact operation order</h3>
       <ol>
-        <li><strong>Initial bootstrap exception:</strong> because this repository does not yet contain the app/test code, first merge the reviewed app, Terraform, and scripts structure by manual review. Kamil waits until the shared app API, UI test IDs, test files, and required folders exist on <code>develop</code>, updates his branch from develop, then opens the PR that introduces <code>test.yml</code>. That first CI PR must pass the complete suite before merging. This avoids a knowingly red bootstrap check; it is not the ongoing workflow.</li>
-        <li>After the CI workflow PR merges, feature pushes run only the lightweight <code>pr-check.yml</code>; a PR targeting develop/main runs the full <code>test.yml</code> suite. Do not enable the required test status check before its first successful run.</li>
+        <li><strong>Initial bootstrap:</strong> Kamil first merges the lightweight <code>pr-check.yml</code> by push validation plus manual PR review. Ishwa and Nisha then merge their already-generated app files. After Kamil inspects the actual app, he writes and verifies the real test suite, then adds <code>test.yml</code>. This staged order avoids checks that require files or behavior that have not arrived yet.</li>
+        <li>Once each workflow is available in the base branch, feature pushes run the lightweight <code>pr-check.yml</code> and PRs targeting develop/main run the full <code>test.yml</code> suite. Do not require the full-test status check before it has completed successfully at least once.</li>
         <li>Wait until each required workflow check has run once. In repository Settings → Rules → Branch rules, protect <code>develop</code> and <code>main</code>; require PRs, one approval from someone other than the author, resolved conversations, and the exact successful checks shown by GitHub. Block force pushes and branch deletion.</li>
         <li>Each contributor manually opens their own PR to <code>develop</code>. The <code>pull_request</code> test runs on GitHub's proposed merge commit, so it tests the feature together with the current develop branch. Do not merge until it passes.</li>
         <li>When integrated features are ready, open a separate PR from <code>develop</code> to <code>main</code>. The same full suite runs again. Merge only after approval and passing checks.</li>
