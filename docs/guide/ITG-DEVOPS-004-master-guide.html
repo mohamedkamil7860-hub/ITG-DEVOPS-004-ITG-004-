@@ -481,6 +481,7 @@ git switch -c feature/terraform-azure
       <pre><code># From the repository root, sign in with your own account:
 az login
 az account show --query "{tenant:tenantId, subscription:id, name:name}" -o table
+# Replace with the approved subscription ID shown by the command above.
 az account set --subscription "&lt;YOUR-SUBSCRIPTION-ID&gt;"
 
 # Create your local private values file from the safe template.
@@ -489,13 +490,21 @@ cp terraform/terraform.tfvars.example terraform/terraform.tfvars
 
 cd terraform
 terraform fmt -recursive
-# Initialize the agreed remote backend (use the exact same values Kamil
-# will configure as GitHub repository/environment variables).
+# Replace each placeholder below with the name provided by the Azure/platform owner.
+# These must exactly match the GitHub Environment values.
+# Replace with the resource group that contains the state storage account.
+TFSTATE_RESOURCE_GROUP="&lt;TFSTATE_RESOURCE_GROUP&gt;"
+# Replace with the storage account name (not its URL or access key).
+TFSTATE_STORAGE_ACCOUNT="&lt;TFSTATE_STORAGE_ACCOUNT&gt;"
+# Replace with the private blob container name used for Terraform state.
+TFSTATE_CONTAINER="&lt;TFSTATE_CONTAINER&gt;"
+# Keep this state key exactly the same for every local and CI run.
+TFSTATE_KEY="itg-devops-004.tfstate"
 terraform init \
-  -backend-config="resource_group_name=&lt;TFSTATE_RESOURCE_GROUP&gt;" \
-  -backend-config="storage_account_name=&lt;TFSTATE_STORAGE_ACCOUNT&gt;" \
-  -backend-config="container_name=&lt;TFSTATE_CONTAINER&gt;" \
-  -backend-config="key=itg-devops-004.tfstate" \
+  -backend-config="resource_group_name=$TFSTATE_RESOURCE_GROUP" \
+  -backend-config="storage_account_name=$TFSTATE_STORAGE_ACCOUNT" \
+  -backend-config="container_name=$TFSTATE_CONTAINER" \
+  -backend-config="key=$TFSTATE_KEY" \
   -backend-config="use_azuread_auth=true"
 terraform validate
 terraform plan -var-file=terraform.tfvars</code></pre>
@@ -545,21 +554,25 @@ provider "azurerm" {
 }
 }</code></pre>
       <h3><code>terraform/variables.tf</code></h3>
-      <pre><code>variable "subscription_id" {
+      <pre><code>      # Set this in the ignored terraform.tfvars file to your approved Azure subscription ID.
+      variable "subscription_id" {
   type      = string
   sensitive = true
 }
 
+# Keep Central India for this case study; change only if the project owner approves another region.
 variable "location" {
   type    = string
   default = "centralindia"
 }
 
+# Replace with a short, Azure-unique project prefix if this name is already taken.
 variable "name_prefix" {
   type    = string
   default = "itgassetportal"
 }
 
+# Keep this the same as the VM admin username used in the SSH examples below.
 variable "admin_username" {
   type    = string
   default = "azureuser"
@@ -571,7 +584,8 @@ variable "ssh_public_key" {
 }
 
 variable "ssh_allowed_cidr" {
-  description = "Trusted public IPv4 CIDR, e.g. 203.0.113.10/32"
+  # Replace with the approved administrator public IP followed by /32; never use 0.0.0.0/0.
+  description = "Trusted public IPv4 CIDR, e.g. 198.51.100.24/32"
   type        = string
 }</code></pre>
       <h3><code>terraform/main.tf</code></h3>
@@ -699,13 +713,20 @@ output "ssh_allowed_cidr" {
   value = var.ssh_allowed_cidr
 }</code></pre>
       <h3><code>terraform/terraform.tfvars.example</code></h3>
-      <pre><code>subscription_id = "00000000-0000-0000-0000-000000000000"
+      <pre><code>
+# Replace the subscription ID with the approved Azure subscription ID.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+# Keep centralindia unless the project owner approves a different region.
 location        = "centralindia"
+# Replace with a short prefix unique within the Azure naming scope.
 name_prefix     = "itgassetportal"
+# Keep in sync with the VM username and Mano's SSH commands.
 admin_username  = "azureuser"
+# Replace with Mano's VM admin PUBLIC key from the .pub file; never paste the private key.
 ssh_public_key  = "ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBLIC_KEY"
-ssh_allowed_cidr = "203.0.113.10/32"</code></pre>
-      <p class="small">This is a template, not deployable values. Replace the sample subscription, public SSH key and trusted CIDR in the local <code>terraform.tfvars</code> (never commit that file). The SSH public key is safe to register on the VM; never use or share the private key in Terraform.</p>
+# Replace with the trusted admin workstation's public IP plus /32; never use 0.0.0.0/0.
+ssh_allowed_cidr = "198.51.100.24/32"</code></pre>
+      <p class="small">This is a template. The comments above each setting tell you what to replace and where to get it. Make replacements only in your ignored local <code>terraform.tfvars</code>, never commit that file. The SSH public key is safe to register on the VM; never use or share the private key in Terraform.</p>
       <h3><code>terraform/backend.tf</code></h3>
       <pre><code>terraform {
   backend "azurerm" {}
@@ -782,10 +803,13 @@ jobs:
       run:
         working-directory: terraform
     env:
+      # Configure this GitHub Environment secret with the approved subscription ID.
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Configure these GitHub Environment variables with Mano's admin public key and the trusted /32 CIDR.
       TF_VAR_ssh_public_key: ${{ vars.VM_SSH_PUBLIC_KEY }}
       TF_VAR_ssh_allowed_cidr: ${{ vars.SSH_ALLOWED_CIDR }}
       ARM_USE_OIDC: "true"
+      # The Azure admin provides these identity IDs as protected GitHub Environment secrets.
       ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -798,6 +822,7 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - run: |
+          # Configure all TFSTATE_* names as GitHub Environment variables from the Azure owner.
           terraform init -input=false \
             -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
             -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
@@ -825,10 +850,12 @@ jobs:
       run:
         working-directory: terraform
     env:
+      # Use the same approved subscription and VM SSH public-key/CIDR values as the plan job.
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_VAR_ssh_public_key: ${{ vars.VM_SSH_PUBLIC_KEY }}
       TF_VAR_ssh_allowed_cidr: ${{ vars.SSH_ALLOWED_CIDR }}
       ARM_USE_OIDC: "true"
+      # The Azure admin provides the separate write-enabled apply identity ID.
       ARM_CLIENT_ID: ${{ secrets.AZURE_APPLY_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -845,6 +872,7 @@ jobs:
           name: reviewed-terraform-plan
           path: terraform
       - run: |
+          # These must exactly match the backend variables used by the plan job.
           terraform init -input=false \
             -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
             -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
@@ -878,13 +906,17 @@ jobs:
       <p><strong>Your goal:</strong> configure the VM once, then make every app release repeatable and recoverable.</p>
       <div class="notice warning"><strong>Your Azure login can be different:</strong> Mano does not need to use Abinaya's Azure account. For the documented VM setup and deployment tasks, Mano connects with SSH using an approved key pair he owns. If company policy blocks SSH on every team laptop, do not continue with the local SSH commands below: ask IT/the Azure owner to provide an approved managed workstation or a supported Azure access method. If Mano needs Azure Portal/CLI too, the subscription owner grants his own account access to the same approved tenant/subscription or VM resource group. GitHub Actions uses separately configured OIDC identities; it never signs in as either teammate.</div>
       <ol>
-        <li>The VM uses SSH public-key authentication because Terraform turns off password login. On an IT-approved device/account, create the initial admin key pair with <code>ssh-keygen -t ed25519 -C "mano-vm-admin" -f ~/.ssh/itg-asset-admin</code>. Send Abinaya only <code>~/.ssh/itg-asset-admin.pub</code> for Terraform's <code>ssh_public_key</code>; keep the matching private key local and private. This key is for initial admin access—not a key every teammate should share.</li>
+        <li>The VM uses SSH public-key authentication because Terraform turns off password login. On an IT-approved device/account, create the initial admin key pair with the command below. Send Abinaya only the generated <code>.pub</code> file for Terraform's <code>ssh_public_key</code>; keep the matching private key local and private. This key is for initial admin access—not a key every teammate should share.</li>
         <li>After Abinaya's approved apply, get the VM IP, username, and applied SSH CIDR in the agreed team channel. Open this cloned repository in VS Code; use the commands below to create <code>feature/deployment-webserver</code> from <code>develop</code>.</li>
         <li>Use an approved path to connect to the VM as the Terraform admin user. If SSH is blocked by company policy, stop here and have the Azure/IT owner run the approved setup method; do not evade the restriction. Create <code>scripts/setup-webserver.sh</code>, <code>scripts/deploy-release.sh</code>, <code>.github/workflows/deploy.yml</code>, and <code>.github/workflows/rollback.yml</code>. Mano owns all four deployment files.</li>
         <li>Run the web-server setup script on the VM once. It installs Apache/Nginx, writes their configs, creates the restricted deploy account, and installs root-owned activation/rollback helpers. Apache serves the <code>current</code> release on localhost:8080; Nginx accepts public HTTP on port 80 and proxies to Apache.</li>
         <li>Only if the approved CI network path uses SSH, create a separate deployment key pair, install its public key for <code>assetdeploy</code>, and store the private half directly in the protected GitHub Environment. If IT approves Azure Run Command/OIDC instead, do not paste the SSH example below; ask the platform owner to help replace those workflow steps.</li>
         <li>Commit and push your feature branch; manually open a PR to <code>develop</code>. Tell Kamil the test job passes and what the deployment gate needs, never the secret values. Do not deploy a feature branch to production.</li>
       </ol>
+      <pre><code># Run on Mano's IT-approved workstation. Keep this key filename unless you update
+# the later SSH commands to use the new path.
+ssh-keygen -t ed25519 -C "mano-vm-admin" -f ~/.ssh/itg-asset-admin
+# Send only ~/.ssh/itg-asset-admin.pub to Abinaya; never send the private key.</code></pre>
       <h3>Step 1 — open the cloned project and create Mano's branch</h3>
       <pre><code>cd ITG-DEVOPS-004-ITG-004-
 git fetch origin
@@ -1023,7 +1055,11 @@ systemctl restart apache2 nginx
 echo "Web server configured. Add the deployment public key before enabling CI."</code></pre>
       <h3>Step 3 — copy the setup file to the VM and run it once</h3>
       <p>First push the branch later with the other files. To run setup now, use a temporary copy from the repository root (replace the values with the VM IP and your admin username; the key path is your own local admin private key):</p>
-      <pre><code>scp -i ~/.ssh/itg-asset-admin scripts/setup-webserver.sh azureuser@&lt;VM_PUBLIC_IP&gt;:/tmp/setup-webserver.sh
+      <pre><code>
+# Replace &lt;VM_PUBLIC_IP&gt; with the public IP Abinaya provides after Terraform apply.
+# Keep azureuser only if it matches terraform.tfvars admin_username.
+scp -i ~/.ssh/itg-asset-admin scripts/setup-webserver.sh azureuser@&lt;VM_PUBLIC_IP&gt;:/tmp/setup-webserver.sh
+# Use the same IP and username as the scp command above.
 ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
   'sudo bash /tmp/setup-webserver.sh'</code></pre>
       <p class="small">These commands work only from an approved workstation with an SSH client, an allowed network path, and the admin private key. The key is used locally and is not copied to the VM. If company policy blocks SSH, do not retry from a personal device; ask IT/the Azure owner to use the approved management route. A different or blocked public IP can also be denied by the NSG.</p>
@@ -1031,6 +1067,8 @@ ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
       <pre><code>#!/usr/bin/env bash
 set -euo pipefail
 
+# These are provided by the deploy workflow from Mano's protected GitHub Environment.
+# Do not hard-code the VM IP or credentials here.
 : "${VM_HOST:?Set VM_HOST to the VM public IP or DNS name}"
 : "${VM_USER:?Set VM_USER to assetdeploy}"
 release_id="${GITHUB_SHA:-}"
@@ -1047,27 +1085,34 @@ echo "Deployment and public HTTP health check succeeded for $release_id."</code>
       <p class="small">This script is run by GitHub Actions from the repository root after setting up the SSH key and host-key verification. GitHub sets <code>GITHUB_SHA</code> automatically. Release IDs are validated before they are used in the remote path or command.</p>
       <h3>Step 5 — deployment key (only if the approved CI network path uses SSH)</h3>
       <p>This second key is not needed for Mano's initial VM login. It gives the CI deployment identity access to upload application files and run only the restricted activation/rollback helpers. Generate/install it only if IT and the Azure/network owner approve SSH-based CI deployment. If CI will use a self-hosted runner in Azure, protect the key on that approved runner; if it will use Azure Run Command/OIDC, this SSH deploy key is not needed and the deployment workflow must be changed accordingly.</p>
-      <pre><code># On your workstation, create a second key pair just for CI deployment:
-ssh-keygen -t ed25519 -C "itg-asset-portal-deploy" -f ~/.ssh/itg-asset-portal-deploy
+      <pre><code>      # Run only after IT/network approval. The comment string and output filename are descriptive;
+      # keep the private key local until Mano enters it directly into the protected GitHub secret.
+      ssh-keygen -t ed25519 -C "itg-asset-portal-deploy" -f ~/.ssh/itg-asset-portal-deploy
 
-# Copy the PUBLIC key to the VM through your already-authorized admin SSH access:
-cat ~/.ssh/itg-asset-portal-deploy.pub | \
-  ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
+      # Replace &lt;VM_PUBLIC_IP&gt; with the public IP Abinaya gives you.
+      # Keep azureuser if that is the Terraform admin_username; otherwise use the actual username.
+      # This installs only the .pub public key, not the private key.
+      cat ~/.ssh/itg-asset-portal-deploy.pub | \
+        ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
   'sudo tee /home/assetdeploy/.ssh/authorized_keys &gt;/dev/null &amp;&amp; sudo chown assetdeploy:www-data /home/assetdeploy/.ssh/authorized_keys &amp;&amp; sudo chmod 0600 /home/assetdeploy/.ssh/authorized_keys'
 
-# Verify login with the deployment key:
+# Replace &lt;VM_PUBLIC_IP&gt; with that same VM public IP.
 ssh -i ~/.ssh/itg-asset-portal-deploy assetdeploy@&lt;VM_PUBLIC_IP&gt; \
   'id &amp;&amp; sudo -n /usr/local/sbin/asset-portal-rollback'</code></pre>
       <p class="small">The last verification's rollback command will report that no previous release exists on a fresh VM; that expected message confirms the restricted sudo command was reached. Never run rollback during a live release just for testing. Keep both private keys local; only the deployment private key goes directly into GitHub's secret field.</p>
       <h3>Step 6 — GitHub production Environment values (SSH-based CI only)</h3>
-      <p class="small">Only complete these SSH-specific entries after the Azure/network owner approves SSH from the selected runner path. If the team chooses Azure Run Command/OIDC, do not add SSH secrets or use the SSH YAML example; Mano must replace those deployment steps with the approved method.</p>
+      <p class="small">Only complete these SSH-specific entries after the Azure/network owner approves SSH from the selected runner path. If the team chooses Azure Run Command/OIDC, do not add SSH secrets or use the SSH YAML example; Mano must replace those deployment steps with the approved method. The YAML references fixed secret names; Mano enters the actual values in GitHub Settings → Environments → production → Secrets—do not replace secret references with literal credentials in the file.</p>
       <ol>
         <li>In the repository, open <strong>Settings → Environments → New environment</strong>, name it <code>production</code>, and set required reviewers. If you do not have admin permission, ask the repository owner to create it; do not send them a private key.</li>
         <li>Add these as Environment secrets: <code>VM_HOST</code> = VM public IP/DNS, <code>VM_USER</code> = <code>assetdeploy</code>, <code>VM_SSH_KEY</code> = contents of <code>~/.ssh/itg-asset-portal-deploy</code>, and <code>VM_KNOWN_HOSTS</code> = verified host-key line.</li>
         <li>Verify the server fingerprint using the already-authenticated admin connection, then compare the scanned public host key locally:</li>
       </ol>
-      <pre><code>ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
+      <pre><code>
+# Replace &lt;VM_PUBLIC_IP&gt; with the value Abinaya provided.
+# Keep azureuser only if it matches the Terraform admin_username.
+ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
   'sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
+# Use the same VM IP here; compare the fingerprint with the trusted value above.
 ssh-keyscan -t ed25519 &lt;VM_PUBLIC_IP&gt; &gt; ~/.ssh/itg-asset-known-hosts
 ssh-keygen -lf ~/.ssh/itg-asset-known-hosts</code></pre>
       <p class="small">The two SHA256 fingerprints must match. Only then paste the contents of <code>~/.ssh/itg-asset-known-hosts</code> into <code>VM_KNOWN_HOSTS</code>. Keep <code>VM_HOST</code> exactly the same host/IP form used in that file. Do not blindly trust an unverified <code>ssh-keyscan</code> result. Give Kamil the variable names only.</p>
@@ -1115,7 +1160,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure SSH
         env:
+          # Mano enters the actual private-key content in this GitHub Environment secret.
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          # Mano verifies the VM host fingerprint and saves that line as this secret.
           VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
@@ -1124,11 +1171,14 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
       - name: Deploy release
         env:
+          # Set to Abinaya's VM public IP/DNS in the production Environment.
           VM_HOST: ${{ secrets.VM_HOST }}
+          # Keep assetdeploy unless Mano's approved VM setup uses a different deploy account.
           VM_USER: ${{ secrets.VM_USER }}
         run: bash scripts/deploy-release.sh
       - name: Public health check
         env:
+          # Same VM public IP/DNS as VM_HOST above; Mano enters it in the production Environment.
           VM_HOST: ${{ secrets.VM_HOST }}
         run: curl --fail --retry 5 --retry-delay 3 "http://$VM_HOST/"</code></pre>
       <p class="small">Before merge, Kamil reviews only the test job result and confirms <code>deploy</code> has <code>needs: test</code>. Mano handles the SSH code, secret names and VM deployment details. Store no private key in the repository.</p>
@@ -1270,6 +1320,7 @@ jobs:
     steps:
       - name: Configure SSH
         env:
+          # Mano enters the actual values in the protected production Environment.
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
           VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
         run: |
@@ -1279,12 +1330,14 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
       - name: Restore previous release
         env:
+          # Mano sets these Environment secrets; use the VM IP and restricted deploy account.
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
         run: ssh "$VM_USER@$VM_HOST" \
           "sudo /usr/local/sbin/asset-portal-rollback"
       - name: Verify recovered site
         env:
+          # Same public IP/DNS configured for the VM_HOST Environment secret.
           VM_HOST: ${{ secrets.VM_HOST }}
         run: curl --fail --retry 5 --retry-delay 3 "http://$VM_HOST/"</code></pre>
       <p class="small">Protect the <code>production</code> Environment with required reviewers. The VM rollback helper should atomically switch to <code>previous</code>, reload services, test localhost HTTP, and fail loudly if recovery fails.</p>
