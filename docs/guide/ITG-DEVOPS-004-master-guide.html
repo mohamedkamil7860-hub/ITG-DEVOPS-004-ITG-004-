@@ -290,6 +290,29 @@ Review approved?
                    Full tests pass + approval → merge
                                   ↓
                deploy.yml test passes? → Deploy / Block deploy</code></pre>
+      <h3>The develop-to-main release gate: two separate test runs</h3>
+      <p>Once Kamil's <code>test.yml</code> and suite have been merged and are active, opening the release PR from <code>develop</code> to <code>main</code> triggers the pre-merge test run. Configure <code>test.yml</code>'s successful status check as required in the <code>main</code> branch ruleset; otherwise GitHub reports failures, but may still allow a user with bypass permission to merge. A failed check means fix and push to the same PR branch, wait for the rerun, and do not approve or merge while it is red.</p>
+      <pre><code>PR: develop → main
+        ↓
+test.yml runs npm ci → npm test
+        ↓
+All required tests pass?
+  ├─ NO → PR check is red → fix on develop/PR branch → push → tests rerun
+  │       Keep PR unapproved/unmerged until green
+  └─ YES → independent reviewer approves → merge to main
+                                      ↓
+                              push event on main
+                                      ↓
+                         deploy.yml starts its own test job
+                                      ↓
+                           Test passes? (needs: test)
+                              ├─ NO → deploy job skipped
+                              └─ YES → Mano's deploy job runs
+                                       ↓
+                           Azure VM → Nginx → Apache → app
+                                       ↓
+                                public health check</code></pre>
+      <p class="small">These are two distinct runs: <code>test.yml</code> checks the proposed merge before production, while <code>deploy.yml</code> repeats the suite on the merged <code>main</code> commit immediately before deploying. Branch protection prevents a normal merge when the PR check fails; <code>needs: test</code> independently prevents the deploy job from running if the post-merge test fails, even if a merge bypass occurs. A PR does not trigger deployment because <code>deploy.yml</code> listens for a push to <code>main</code>.</p>
       <div class="notice warning"><strong>Why Actions does not approve a PR:</strong> GitHub Actions reports automated check results; it does not provide independent human judgment about design, scope, user impact, or whether the change is appropriate. A green check is evidence that automation passed—not approval. The PR author creates the PR, and a different authorized teammate reviews and approves it. Repository branch rules enforce that separation.</div>
       <h3>How Kamil Creates Test Cases</h3>
       <p>Ishwa and Nisha have already generated application code. Kamil must not invent function names, object fields, DOM IDs, test selectors, or a storage key before seeing it. The known repository destinations are <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>; the exact implementation inside those files must be discovered from the code they deliver.</p>
