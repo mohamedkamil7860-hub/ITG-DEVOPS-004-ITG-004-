@@ -142,8 +142,6 @@ git switch -c feature/asset-registration</code></pre>
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── asset-portal.spec.js
-│   ├── browser.spec.js
-│   └── playwright.config.js
 ├── terraform/
 │   ├── provider.tf
 │   ├── variables.tf
@@ -162,10 +160,9 @@ git switch -c feature/asset-registration</code></pre>
 │       ├── deploy.yml
 │       └── rollback.yml
 ├── .gitignore
-├── package.json
 ├── README.md
 └── PROJECT.md</code></pre>
-      <p class="small"><code>browser.spec.js</code>, <code>playwright.config.js</code>, the lockfile, and test package manifests are created by Kamil after the app is delivered and he has chosen the test approach. The tree shows the target layout, not a claim that those test files already exist. The root <code>package.json</code> is optional support if the chosen test setup needs it. Never commit <code>node_modules/</code>, <code>terraform.tfvars</code>, Terraform state/plan files, deployment private keys, or credentials.</p>
+      <p class="small">Keep the test setup small: one test file, one test package manifest, and its lockfile. Kamil creates them after inspecting the delivered app. Abinaya owns the Terraform workflow; Mano owns deployment and rollback workflows. The tree shows the target layout, not a claim that these files already exist. Never commit <code>node_modules/</code>, <code>terraform.tfvars</code>, Terraform state/plan files, deployment private keys, or credentials.</p>
       <h3>File ownership map — who creates each file?</h3>
       <div class="table-wrap">
         <table>
@@ -173,14 +170,14 @@ git switch -c feature/asset-registration</code></pre>
           <tbody>
             <tr><td>Ishwa (M1)</td><td><code>app/index.html</code>, <code>app/styles.css</code>, and the registration/search/dashboard/storage parts of <code>app/app.js</code></td><td>Ishwa is the primary owner of the shared app files. Nisha coordinates before changing <code>app.js</code>; after delivery, Kamil maps tests to the actual selectors and exports, if any.</td></tr>
             <tr><td>Nisha (M2)</td><td>Allocation, return, status and duplicate-prevention logic in the shared <code>app/app.js</code></td><td>Coordinate edits with Ishwa to avoid conflicting changes. Kamil verifies behavior through whatever real functions or UI the app provides.</td></tr>
-            <tr><td>Kamil (M3)</td><td><code>tests/package.json</code>, <code>tests/asset-portal.spec.js</code>, <code>tests/browser.spec.js</code>, <code>tests/playwright.config.js</code>, root <code>package.json</code>, <code>.gitignore</code>, and all five files under <code>.github/workflows/</code> including <code>terraform.yml</code></td><td>First inspect the actual app files and agree the test contract with Ishwa/Nisha. Abinaya supplies/reviews Terraform CI requirements; Mano supplies deployment setting names. Kamil never needs secret values.</td></tr>
-            <tr><td>Abinaya (M4)</td><td><code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, <code>terraform.tfvars.example</code></td><td>Kamil owns <code>.github/workflows/terraform.yml</code>. Abinaya gives Kamil backend names, Azure tenant/subscription details and required permissions, then checks the Terraform workflow matches them.</td></tr>
-            <tr><td>Mano (M5)</td><td><code>scripts/setup-webserver.sh</code>, <code>scripts/deploy-release.sh</code></td><td>Abinaya supplies VM connection details; Kamil wires the workflow to Mano's GitHub Environment variable/secret names.</td></tr>
+            <tr><td>Kamil (M3)</td><td><code>.github/workflows/pr-check.yml</code>, <code>.github/workflows/test.yml</code>, <code>tests/package.json</code>, <code>tests/package-lock.json</code>, and one test file: <code>tests/asset-portal.spec.js</code></td><td>Inspect Ishwa/Nisha's actual app before writing the tests. Kamil does not create SSH/deployment YAML or handle secret values.</td></tr>
+            <tr><td>Abinaya (M4)</td><td><code>.gitignore</code>, <code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, <code>terraform.tfvars.example</code>, and <code>.github/workflows/terraform.yml</code></td><td>Owns Terraform validation/plan workflow because she owns Terraform; coordinates Azure identity, backend, and approval details with the subscription owner.</td></tr>
+            <tr><td>Mano (M5)</td><td><code>scripts/setup-webserver.sh</code>, <code>scripts/deploy-release.sh</code>, <code>.github/workflows/deploy.yml</code>, and <code>.github/workflows/rollback.yml</code></td><td>Owns SSH-based deployment/rollback implementation, SSH key setup, protected Environment secrets, and VM deployment helpers. Kamil reviews the test gate; he never receives secret values.</td></tr>
             <tr><td>Team / Kamil coordinates</td><td><code>README.md</code>, <code>PROJECT.md</code></td><td>Each owner contributes their tested instructions and evidence; Kamil consolidates project-level documentation.</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="notice warning"><strong>Important YAML ownership:</strong> Abinaya does <em>not</em> create <code>.github/workflows/terraform.yml</code>. Kamil creates that workflow. Abinaya creates the <code>terraform/*.tf</code> files and provides the Azure/backend details so Kamil can configure and validate the workflow. They review the Terraform workflow together.</div>
+      <div class="notice warning"><strong>Workflow ownership:</strong> Kamil creates repository validation and application test workflows. Abinaya creates <code>terraform.yml</code> for the Terraform she owns. Mano creates <code>deploy.yml</code> and <code>rollback.yml</code> because they contain VM deployment, SSH setup, health checks, and recovery. Kamil reviews that deployment waits for passing tests (<code>needs: test</code>); he does not write or store Mano's SSH credentials.</div>
       <h3>Exact first-push order (repository already exists)</h3>
       <ol>
         <li><strong>Kamil publishes the shared integration branch first:</strong> create <code>develop</code> from current <code>main</code> and push it. This is branch setup, not an application feature push.</li>
@@ -252,12 +249,12 @@ git push -u origin feature/short-task-name
         <li><strong>Kamil opens his own workflow PR manually.</strong> After his push check passes, he creates a PR from <code>feature/testing-cicd</code> to <code>develop</code>. Because this workflow is not yet on the base branch, the initial PR uses the green push check plus a different teammate's manual review. After merge, the workflow can validate later PRs. The author never approves their own PR.</li>
         <li><strong>Everyone creates their own feature branch from the now-published <code>develop</code>.</strong> Ishwa uses <code>feature/asset-registration</code>; Nisha uses <code>feature/asset-allocation</code>; Abinaya uses <code>feature/terraform-azure</code>; Mano uses <code>feature/deployment-webserver</code>. No one pushes feature work directly to <code>develop</code> or <code>main</code>.</li>
         <li><strong>Ishwa and Nisha bring their already-generated app code into Git.</strong> Their app files are <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>. They inspect their generated output, copy the implementation into these repository paths, run it locally, commit, and push their own branches. Ishwa and Nisha coordinate because they may both need to change <code>app/app.js</code>; if one PR merges first, the other updates from <code>develop</code>, resolves any conflicts, and runs the checks again.</li>
-        <li><strong>Abinaya and Mano work in parallel on separate areas.</strong> Abinaya adds Terraform files and coordinates with the subscription owner; Kamil owns the Actions YAML. After Abinaya provides the Azure/backend names, Kamil adds <code>terraform.yml</code>; after Mano provides deployment setting names, Kamil completes <code>deploy.yml</code> and <code>rollback.yml</code>. Mano adds the two <code>scripts/</code> files and waits for Abinaya’s VM handoff before running the server setup. Azure accounts may differ, but the approved tenant/subscription target and access must be coordinated.</li>
+        <li><strong>Abinaya and Mano work in parallel on separate areas.</strong> Abinaya creates the Terraform files and <code>terraform.yml</code>. Mano creates the web-server/deployment scripts plus <code>deploy.yml</code> and <code>rollback.yml</code>, including SSH setup if the approved deployment route uses SSH. Kamil focuses on PR checks and the application test suite. Mano waits for Abinaya’s VM handoff before configuring the server. Azure accounts may differ, but the approved tenant/subscription target and access must be coordinated.</li>
         <li><strong>Each contributor pushes a feature branch.</strong> The branch author commits their work and runs <code>git push</code>. GitHub Actions automatically runs <code>pr-check.yml</code> for a matching feature push. A push does <em>not</em> create a Pull Request.</li>
         <li><strong>Use the check result to decide the next step.</strong> If validation fails, the author reads the log, fixes the code or workflow on the same feature branch, commits, and pushes again. GitHub reruns the check. If it passes, the author manually opens a PR with base <code>develop</code> and compare set to their feature branch.</li>
         <li><strong>A teammate reviews the PR.</strong> The reviewer checks the diff, requirements, secrets, and validation results and leaves approval or requested changes. If changes are requested, the author updates the same branch and pushes; the PR updates and checks run again. A different authorized reviewer approves after the changes are satisfactory.</li>
         <li><strong>Merge reviewed PRs into <code>develop</code>.</strong> Merge only when required checks pass and human review is complete. After each merge, other open branches should update from <code>develop</code> and re-run checks, especially when shared application files changed.</li>
-        <li><strong>Kamil writes the business tests after inspecting the merged app.</strong> He reviews the actual application implementation, identifies the available functions/data model, UI selectors, and browser persistence mechanism, then writes test cases against those real interfaces. Only after the tests are implemented and pass does the team rely on <code>test.yml</code> as a required full-suite PR check.</li>
+        <li><strong>Kamil writes one browser test file after inspecting the merged app.</strong> He reviews the actual implementation, identifies the real UI controls and persistence behavior, and places the required checks in <code>tests/asset-portal.spec.js</code>. There is no separate browser spec or Playwright config file. After the small suite passes locally, <code>test.yml</code> becomes the required full-suite PR check.</li>
         <li><strong>Promote an integrated release through a second PR.</strong> When app, tests, Terraform, and server scripts are ready, the team opens a PR from <code>develop</code> to <code>main</code>. Required tests and review run again. After merge, <code>deploy.yml</code> runs its test job and deploys only if it passes (<code>deploy.needs: test</code>); then the team checks health and publishes the release.</li>
       </ol>
       <h3>Decision path: feature push, PR, and review</h3>
@@ -299,10 +296,10 @@ Review approved?
         <li><strong>Wait for code to be pushed.</strong> Ishwa and Nisha put their generated code in the named <code>app/</code> files, commit it on their own feature branches, push, and open reviewed PRs to <code>develop</code>. Kamil can prepare a test plan while they work, but does not write tests that assume unavailable APIs.</li>
         <li><strong>Inspect the actual implementation after it is available.</strong> Read all three app files, run the portal, and trace the real UI actions. Record the actual function names/exports if present, the actual asset/allocation object fields, validation behavior, HTML labels/IDs or accessible selectors, and whether persistence is implemented with <code>localStorage</code> (including the real key) or another mechanism.</li>
         <li><strong>Map each requirement to an observable result.</strong> Write a short table in the test issue/PR notes: requirement → actual screen/action or function → expected result → test style. Use unit tests only if the delivered code exposes testable functions; otherwise test through the actual browser UI. Do not change working app APIs just to match a guessed example.</li>
-        <li><strong>Create the agreed test files after discovery.</strong> Kamil owns <code>tests/asset-portal.spec.js</code> for the business requirements and <code>tests/browser.spec.js</code> for a real reload/persistence check, plus <code>tests/playwright.config.js</code> and <code>tests/package.json</code> as needed. The test code should use the exact selectors and exports found in the app, not illustrative IDs from a guide.</li>
+        <li><strong>Create one test file after discovery.</strong> Put TC01–TC07 in <code>tests/asset-portal.spec.js</code>. Use the actual interface to check registration, search, allocation, return, status changes, duplicate prevention, and persistence after page reload. Do not create a second browser spec, a Playwright config file, or a root package manifest.</li>
         <li><strong>Verify the seven required outcomes.</strong> TC01 registration creates and displays a valid asset; TC02 search finds a matching asset; TC03 allocation records the employee; TC04 return makes the asset available; TC05 status changes correctly; TC06 a second active allocation is rejected; TC07 after creating an asset, refreshing the same isolated browser context retains it.</li>
         <li><strong>Run tests locally and iterate with M1/M2.</strong> If the UI has no stable accessible selector, ask Ishwa/Nisha to add a label or suitable selector based on the actual markup. If a business rule fails, report the observed behavior and coordinate a fix with the app owner; do not make a test pass by weakening the requirement.</li>
-        <li><strong>Wire the real test command into <code>test.yml</code>.</strong> Run the exact command on a clean checkout, then enable it for PRs targeting <code>develop</code> and <code>main</code>. Full tests should not block early feature work before the app and matching test suite exist; once ready, a PR failure blocks merge and a failure on the main deployment test blocks deploy.</li>
+        <li><strong>Wire the single test command into <code>test.yml</code>.</strong> Run <code>npm ci</code> and <code>npm test</code> from <code>tests/</code> on a clean checkout. Enable the suite for PRs targeting <code>develop</code> and <code>main</code> after it passes locally.</li>
       </ol>
       <div class="notice success"><strong>Testing principle:</strong> the requirements define <em>what</em> must be verified; Ishwa and Nisha’s delivered code determines <em>how</em> Kamil writes each test. The guide intentionally does not prescribe app function names, DOM IDs, or a storage key.</div>
     </section>
@@ -356,36 +353,23 @@ Review approved?
         <li>Push that branch, confirm its validation passes, and manually open a PR to <code>develop</code>. Have another teammate review it. After it merges, the lightweight workflow is available for future feature branches.</li>
         <li>Wait until Ishwa and Nisha push their already-generated app into <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>, and the reviewed app PRs merge into <code>develop</code>.</li>
         <li>Inspect the actual code and run the portal. Identify available functions/exports, data structures, labels/IDs or accessible selectors, and the real browser storage mechanism before choosing test style or writing selectors.</li>
-        <li>Then create <code>tests/package.json</code>, root <code>package.json</code> if needed, <code>tests/asset-portal.spec.js</code>, <code>tests/browser.spec.js</code>, and <code>tests/playwright.config.js</code>. Write tests against the delivered functions and UI—not APIs or selectors imagined in advance.</li>
+        <li>Then create only <code>tests/package.json</code> and <code>tests/asset-portal.spec.js</code>; generate <code>tests/package-lock.json</code> with <code>npm install</code>. Put all seven checks, including reload/persistence, in that one browser test file. Do not create a second spec, a Playwright config, or a root <code>package.json</code>.</li>
         <li>Run the actual test command locally and on a clean checkout. Only after the suite passes should <code>test.yml</code> run the full tests on PRs to <code>develop</code> and <code>main</code> and be made a required check.</li>
         <li>Protect branches with required PR review and checks. Review other members' changes, but never approve your own PR.</li>
       </ol>
       <div class="notice warning"><strong>Staged CI rollout:</strong> the initial <code>pr-check.yml</code> validates basic repository hygiene and can run before app code is complete. Add the full business-test workflow only after Kamil has inspected the delivered app and implemented matching tests; this avoids failing PRs because of guessed or unfinished code.</div>
-      <h3><code>tests/playwright.config.js</code> for the static app</h3>
-      <pre><code>import { defineConfig } from "@playwright/test";
-
-export default defineConfig({
-  testDir: ".",
-  testMatch: "browser.spec.js",
-  use: {
-    baseURL: "http://127.0.0.1:4173",
-    browserName: "chromium"
-  },
-  webServer: {
-    command: "python3 -m http.server 4173 --directory ../app",
-    url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI
-  }
-});</code></pre>
-      <h3><code>tests/browser.spec.js</code> — create the persistence test after UI review</h3>
-      <p>Inspect <code>app/index.html</code> and run the actual portal first. Use its real accessible labels or selectors to register an asset through the interface, refresh the same isolated browser context, and assert the asset remains visible. Inspect <code>app/app.js</code> to learn the real persistence mechanism and storage key; do not assume test IDs or key names from examples.</p>
-      <p>After the actual browser test and business cases have been implemented and pass locally, configure <code>tests/package.json</code> with the matching test command and add <code>.github/workflows/test.yml</code> below. This workflow is a follow-up, not part of Kamil's initial lightweight-workflow PR.</p>
-      <h3><code>tests/asset-portal.spec.js</code> — write tests against the delivered implementation</h3>
-      <p class="small">Do not copy an assumed function signature or data shape from an example. Kamil first inspects the actual app files and tests only the functions, fields, and behaviors that the implementation really exposes.</p>
-      <pre><code>// Discover the actual imports and test setup from the delivered app.
-// Kamil writes TC01-TC06 here after inspecting the real app implementation.
-// Test actual exports if they exist; otherwise exercise the browser UI.</code></pre>
-      <p class="small">TC01–TC06 are requirement labels, not prescribed function names. The actual tests must align with implemented code and real interface behavior. Run full tests on PRs to <code>develop</code>/<code>main</code> after this suite is ready; feature pushes run only lightweight validation. A develop-to-main PR and main deployment run tests again.</p>
+      <h3>One test file: <code>tests/asset-portal.spec.js</code></h3>
+      <p>First open <code>app/index.html</code> and <code>app/app.js</code>. Run the application and identify the actual field labels/buttons. In the single Playwright spec, create a fresh browser page per test and use those real controls. Keep the persistence check in this same file: register an asset, reload the page, then check it is still shown. Do not copy made-up selectors, function names, or a storage key from examples.</p>
+      <h3>Small test package: <code>tests/package.json</code></h3>
+      <p>In VS Code, open a terminal at the repository root and run these commands to create the package file and its lockfile without writing a manifest by hand:</p>
+      <pre><code>cd tests
+npm init -y
+npm install --save-dev @playwright/test
+npm pkg set scripts.test="playwright test"
+npx playwright install chromium
+npm test</code></pre>
+      <p>Before <code>npm test</code>, start the static app server in a second terminal at the repository root: <code>python3 -m http.server 4173 --directory app</code>. The spec opens <code>http://127.0.0.1:4173</code>.</p>
+      <p class="small">Keep all TC01–TC07 assertions in this one file. Use the actual UI and selectors discovered in the app. A successful test run is required before <code>test.yml</code> is enforced on PRs; the feature-push <code>pr-check.yml</code> stays lightweight.</p>
       <h3><code>.github/workflows/pr-check.yml</code></h3>
       <pre><code>name: PR validation
 on:
@@ -411,7 +395,7 @@ jobs:
           else
             git diff --check "$GITHUB_SHA^" "$GITHUB_SHA"
           fi</code></pre>
-      <p class="small">This intentionally lightweight check works before all team files exist. It catches whitespace errors but does not claim to validate business behavior; the full business suite belongs in <code>test.yml</code> after Kamil has inspected the delivered app and written tests against it.</p>
+      <p class="small">This intentionally lightweight check works before all team files exist. It catches whitespace errors but does not validate business behavior; the single full test suite runs through <code>test.yml</code> after Kamil inspects the delivered app.</p>
       <h3>Kamil's exact file creation steps</h3>
       <ol>
         <li>In VS Code, choose <strong>File → Open Folder</strong> and select the cloned <code>ITG-DEVOPS-004-ITG-004-</code> folder. Open <strong>Terminal → New Terminal</strong> and run <code>git status</code> to confirm the terminal is at the repository root.</li>
@@ -421,7 +405,7 @@ jobs:
 git switch develop
 git pull origin develop
 git switch -c feature/testing-cicd
-mkdir -p .github/workflows</code></pre>
+      mkdir -p .github/workflows tests</code></pre>
       <ol start="3">
         <li>Create only <code>.github/workflows/pr-check.yml</code> first. Commit and push, confirm the branch check passes, then manually open a PR to <code>develop</code>. After the app is delivered and reviewed, create the test files and full-test workflow in a follow-up change.</li>
       </ol>
@@ -455,61 +439,20 @@ jobs:
       - name: Install browser
         run: npx playwright install --with-deps chromium
         working-directory: tests
+      - name: Start the static app for browser tests
+        run: |
+          nohup python3 -m http.server 4173 --directory ../app &gt;/tmp/asset-portal-http.log 2&gt;&amp;1 &amp;
+          for attempt in {1..10}; do
+            if curl --fail --silent http://127.0.0.1:4173/ &gt;/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/asset-portal-http.log
+          exit 1
+        working-directory: tests
       - name: Run test suite
         run: npm test
         working-directory: tests</code></pre>
-      <h3><code>.github/workflows/deploy.yml</code> must gate deployment</h3>
-      <pre><code>on:
-  push:
-    branches: [main]
-
-permissions:
-  contents: read
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: tests/package-lock.json
-      - name: Install test dependencies
-        run: npm ci
-        working-directory: tests
-      - name: Install browser
-        run: npx playwright install --with-deps chromium
-        working-directory: tests
-      - name: Run test suite
-        run: npm test
-        working-directory: tests
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure SSH
-        env:
-          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$VM_SSH_KEY" &gt; ~/.ssh/id_ed25519
-          printf '%s\n' "$VM_KNOWN_HOSTS" &gt; ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
-      - name: Deploy release
-        env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-          VM_USER: ${{ secrets.VM_USER }}
-        run: bash scripts/deploy-release.sh
-      - name: Public health check
-        env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-        run: curl --fail --retry 5 --retry-delay 3 "http://$VM_HOST/"</code></pre>
-      <p class="small"><strong>Ownership split:</strong> Mano (M5) owns the VM setup and deployment design. He uses an approved admin access method and creates a separate deployment key only if the approved CI path uses SSH; only that method requires the public key on the VM and private key in the protected GitHub <code>production</code> Environment. Never send a private key to Kamil or commit one. If policy selects Azure Run Command/OIDC instead, Mano and Kamil must replace the SSH-specific workflow and omit <code>VM_SSH_KEY</code>/<code>VM_KNOWN_HOSTS</code>. Abinaya (M4) shares the non-secret VM IP/hostname, admin username, and allowed SSH source CIDR after provisioning. Kamil (M3) owns and reviews Actions YAML and needs setting names, not secret values. Mano configures the restricted release activation/rollback helpers using the approved VM management route. The deploy job must retain <code>needs: test</code>.</p>
+      <div class="notice warning"><strong>Deployment workflow hand-off:</strong> Kamil stops at <code>test.yml</code>. Mano creates <code>deploy.yml</code> and <code>rollback.yml</code>, including any SSH setup, secrets references, health check, and recovery commands. Mano's deployment workflow must run the same <code>npm test</code> suite and define <code>deploy.needs: test</code>. See the copy/paste deploy example in Mano's section. Kamil reviews the test dependency, but never receives the SSH key or secret values.</div>
       <h3>Optional failure demonstration (do this on a feature branch)</h3>
       <ol><li>Use an isolated demo branch/environment, never the only live client environment.</li><li>Add a temporary incorrect expected value; open a PR and capture the failed test check blocking merge.</li><li>To show the deployment job being skipped by <code>needs: test</code>, run a non-production workflow/environment with the same test→deploy dependency chain. A failed PR test alone does not demonstrate a skipped production deploy because the production deploy is triggered only by a push to <code>main</code>.</li><li>Revert the temporary test and confirm checks pass before closing the rehearsal.</li></ol>
     </section>
@@ -528,13 +471,13 @@ jobs:
 git switch develop
 git pull origin develop
 git switch -c feature/terraform-azure
-mkdir -p terraform</code></pre>
+      mkdir -p terraform .github/workflows</code></pre>
       <ol start="3">
-        <li>Create only the six files Abinaya owns: <code>provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, and <code>terraform.tfvars.example</code>. Paste the matching examples below. Do not create or edit <code>.github/workflows/terraform.yml</code>; that is Kamil's file.</li>
+        <li>Create the six Terraform files and <code>.github/workflows/terraform.yml</code>. The YAML checks the Terraform files you own, so you can keep the changes and review together. Ask the Azure owner to configure OIDC identities and backend access; Kamil can review the PR, but does not need to create this workflow.</li>
         <li>Get the team's backend storage ready before using the shared CI pipeline. If you have permission, provision a private Azure Blob container in the same agreed target subscription using the approved process. If you do not have permission, ask the subscription owner/platform admin. Do not try to bootstrap this backend from the Terraform state that it will store.</li>
       </ol>
-      <h3>Phase 2 — check code and hand off workflow requirements to Kamil</h3>
-      <p>These commands create a local plan only. The shared GitHub workflow owned by Kamil will run the approved plan/apply after merge; do not run a separate local <code>terraform apply</code> as well.</p>
+      <h3>Phase 2 — check code and workflow</h3>
+      <p>These commands create a local plan only. Your <code>terraform.yml</code> runs the approved CI validation/plan/apply after review; do not run a separate local <code>terraform apply</code> as well.</p>
       <pre><code># From the repository root, sign in with your own account:
 az login
 az account show --query "{tenant:tenantId, subscription:id, name:name}" -o table
@@ -556,23 +499,23 @@ terraform init \
   -backend-config="use_azuread_auth=true"
 terraform validate
 terraform plan -var-file=terraform.tfvars</code></pre>
-      <p>Before you commit, send Kamil this <strong>non-secret configuration checklist</strong> using the team's approved channel:</p>
+      <p>Before you commit, confirm this <strong>non-secret configuration checklist</strong> with the subscription owner/platform admin:</p>
       <ul>
         <li>Target Azure tenant ID and subscription ID (IDs are not credentials).</li>
         <li>Remote backend resource group, storage account, container and state key.</li>
-        <li>GitHub variables/secrets expected by Kamil's workflow, and which tenant/subscription the federated Azure identities must trust.</li>
+        <li>GitHub variables/secrets required by the workflow, and which tenant/subscription the federated Azure identities must trust.</li>
         <li>Required Azure permissions for the plan identity, apply identity and backend access. The subscription owner/platform admin configures identity federation and grants these permissions; do not send user passwords or client secrets.</li>
       </ul>
-      <p class="small">Kamil then creates <code>.github/workflows/terraform.yml</code> using these values. Abinaya reviews the Terraform-specific commands, backend names, variable names and target subscription with Kamil. Abinaya owns the <code>.tf</code> files; Kamil owns the YAML workflow.</p>
+      <p class="small">Abinaya owns both the <code>.tf</code> files and <code>terraform.yml</code>. Kamil and the subscription owner review the workflow, backend values, and target subscription with her.</p>
       <h3>Phase 3 — submit Terraform PR and coordinate the approved apply</h3>
       <ol>
-        <li>Commit and push only your Terraform files, then manually open your PR to <code>develop</code>. Ask Kamil to review the workflow integration and ask another teammate to review the infrastructure diff.</li>
-        <li>After the changes reach <code>main</code>, Kamil's workflow runs its plan. The authorized infrastructure reviewer checks the plan, then approves the protected <code>terraform-apply</code> environment. The workflow applies the reviewed plan once.</li>
+        <li>Commit and push only your Terraform files and workflow, then manually open your PR to <code>develop</code>. Ask Kamil to review the workflow integration and another teammate to review the infrastructure diff.</li>
+        <li>After the changes reach <code>main</code>, your workflow runs its plan. The authorized infrastructure reviewer checks the plan, then approves the protected <code>terraform-apply</code> environment. The workflow applies the reviewed plan once.</li>
         <li>After Actions reports apply success, Abinaya reads the printed Terraform outputs or queries the approved subscription, then sends Mano the VM public IP, admin username, and SSH-allowed CIDR through the agreed team channel. Never send a private key, state file, or Azure password.</li>
       </ol>
       <pre><code>cd ..
 git status
-git add terraform/
+git add terraform/ .gitignore .github/workflows/terraform.yml
 git commit -m "Add Azure Terraform infrastructure"
 git push -u origin feature/terraform-azure
 # In GitHub, manually open a PR:
@@ -775,7 +718,7 @@ ssh_allowed_cidr = "203.0.113.10/32"</code></pre>
       <ol>
         <li><strong>Abinaya:</strong> confirm the intended tenant/subscription and backend names; document the Azure resource permissions needed for plan/apply and blob-state access.</li>
         <li><strong>Azure subscription owner/platform admin:</strong> create/configure the GitHub OIDC plan/apply identities in the target tenant, grant least-privilege roles in the target subscription/backend, and set their GitHub Environment secret values. Do not use a teammate's personal Azure credentials in Actions.</li>
-        <li><strong>Kamil:</strong> create <code>terraform.yml</code> referencing the documented GitHub variable/secret names and configure the workflow jobs. Share names, not values, with the team.</li>
+        <li><strong>Abinaya:</strong> create <code>terraform.yml</code> referencing the documented GitHub variable/secret names and configure the workflow jobs. Share names, not values, with the team.</li>
         <li><strong>Abinaya + Kamil:</strong> review the plan/apply job targets and ensure both authenticate to the same intended tenant/subscription/backend. Test the workflow after the admin has configured OIDC.</li>
       </ol>
       <p class="small">The current example expects these GitHub Environment secrets: <code>AZURE_SUBSCRIPTION_ID</code>, <code>AZURE_TENANT_ID</code>, <code>AZURE_PLAN_CLIENT_ID</code>, and <code>AZURE_APPLY_CLIENT_ID</code>. It expects these Environment variables: <code>VM_SSH_PUBLIC_KEY</code>, <code>SSH_ALLOWED_CIDR</code>, <code>TFSTATE_RESOURCE_GROUP</code>, <code>TFSTATE_STORAGE_ACCOUNT</code>, <code>TFSTATE_CONTAINER</code>, and <code>TFSTATE_KEY</code>. The public SSH key and IDs are configuration, not passwords; all are separate from Abinaya's and Mano's personal logins. Put actual credentials only in the protected GitHub Environment secret fields; never commit them or paste them in chat.</p>
@@ -800,9 +743,9 @@ terraform/terraform.tfvars.*
 !terraform/terraform.tfvars.example
 node_modules/
 playwright-report/</code></pre>
-      <p>Kamil owns and saves these root ignore rules. Abinaya checks that <code>terraform.tfvars</code>, Terraform state and plans are excluded, then stages only the safe <code>terraform.tfvars.example</code> template with her Terraform source.</p>
-      <h3>Kamil's workflow file — <code>.github/workflows/terraform.yml</code> (Abinaya reviews it)</h3>
-      <p class="small"><strong>Do not create this YAML in Abinaya's feature branch.</strong> Kamil creates and commits it under <code>feature/testing-cicd</code>. Abinaya supplies the target tenant/subscription, backend names, input names and required Azure permissions, then reviews this example with Kamil. The Azure subscription owner/platform admin configures the OIDC identities and grants their access; GitHub Actions uses those non-human identities, not Abinaya's or Mano's personal login.</p>
+      <p>Abinaya creates and saves these root ignore rules with the Terraform files. Verify that <code>terraform.tfvars</code>, Terraform state and plans are excluded; stage only the safe <code>terraform.tfvars.example</code> template.</p>
+      <h3>Abinaya's workflow file — <code>.github/workflows/terraform.yml</code></h3>
+      <p class="small">Create this YAML on <code>feature/terraform-azure</code> with the Terraform files. Abinaya owns it because it validates and plans her infrastructure. The Azure subscription owner/platform admin configures the OIDC identities and grants access; GitHub Actions uses those non-human identities, not Abinaya's or Mano's personal login. Kamil reviews the PR and workflow result.</p>
       <pre><code>name: Terraform validation and plan
 on:
   pull_request:
@@ -927,7 +870,7 @@ jobs:
       </ol>
       <div class="notice warning"><strong>Setup note:</strong> don't require a named status check until it has appeared at least once in GitHub. Initially require PRs and reviews, then select the exact check names once the first workflow run finishes. Do not temporarily push directly to main to make Actions run.</div>
       <div class="notice warning"><strong>SSH key and company-device policy:</strong> SSH keys authenticate an administrator or CI deploy account without storing a reusable VM password. This Terraform example disables password login and requires an approved admin public key even if humans later use Azure Run Command instead. Its matching private key must stay in an approved managed credential store/device. A separate restricted deploy key is needed only if CI actually connects over SSH. If company laptops block key generation, SSH clients, or outbound port 22, stop and ask IT/the Azure owner for an approved managed workstation or credential/access method (for example an approved admin key or Entra ID VM login). Do not use a personal device, copy a teammate's private key, or bypass company controls. Never allow SSH from <code>0.0.0.0/0</code>; keep port 22 restricted to an approved source.</div>
-      <div class="notice warning"><strong>Deployment network prerequisite:</strong> the example GitHub Actions jobs run on GitHub-hosted runners, but Terraform restricts inbound SSH to the trusted workstation CIDR. Therefore a GitHub-hosted runner cannot reach the VM over SSH unless an approved runner network path is separately designed. A deploy key does not bypass the NSG/firewall. Before claiming automated deploy/rollback works, the Azure/network owner and Kamil must choose an approved path: such as a self-hosted runner inside the approved Azure network, or an Azure-native VM Run Command deployment authenticated with GitHub OIDC. Do not open SSH globally or add broad, changing runner IP ranges as a shortcut.</div>
+      <div class="notice warning"><strong>Deployment network prerequisite:</strong> the example GitHub Actions jobs run on GitHub-hosted runners, but Terraform restricts inbound SSH to the trusted workstation CIDR. Therefore a GitHub-hosted runner cannot reach the VM over SSH unless an approved runner network path is separately designed. A deploy key does not bypass the NSG/firewall. Before claiming automated deploy/rollback works, Mano and the Azure/network owner must choose an approved path: such as a self-hosted runner inside the approved Azure network, or an Azure-native VM Run Command deployment authenticated with GitHub OIDC. Kamil reviews the test gate, not SSH connectivity. Do not open SSH globally or add broad, changing runner IP ranges as a shortcut.</div>
     </section>
 
     <section id="mano">
@@ -937,10 +880,10 @@ jobs:
       <ol>
         <li>The VM uses SSH public-key authentication because Terraform turns off password login. On an IT-approved device/account, create the initial admin key pair with <code>ssh-keygen -t ed25519 -C "mano-vm-admin" -f ~/.ssh/itg-asset-admin</code>. Send Abinaya only <code>~/.ssh/itg-asset-admin.pub</code> for Terraform's <code>ssh_public_key</code>; keep the matching private key local and private. This key is for initial admin access—not a key every teammate should share.</li>
         <li>After Abinaya's approved apply, get the VM IP, username, and applied SSH CIDR in the agreed team channel. Open this cloned repository in VS Code; use the commands below to create <code>feature/deployment-webserver</code> from <code>develop</code>.</li>
-        <li>Use an approved path to connect to the VM as the Terraform admin user. If SSH is blocked by company policy, stop here and have the Azure/IT owner run the approved setup method (for example Azure Run Command); do not evade the restriction. Create the two repository files below: <code>scripts/setup-webserver.sh</code> and <code>scripts/deploy-release.sh</code>.</li>
+        <li>Use an approved path to connect to the VM as the Terraform admin user. If SSH is blocked by company policy, stop here and have the Azure/IT owner run the approved setup method; do not evade the restriction. Create <code>scripts/setup-webserver.sh</code>, <code>scripts/deploy-release.sh</code>, <code>.github/workflows/deploy.yml</code>, and <code>.github/workflows/rollback.yml</code>. Mano owns all four deployment files.</li>
         <li>Run the web-server setup script on the VM once. It installs Apache/Nginx, writes their configs, creates the restricted deploy account, and installs root-owned activation/rollback helpers. Apache serves the <code>current</code> release on localhost:8080; Nginx accepts public HTTP on port 80 and proxies to Apache.</li>
-        <li>Only if the approved CI network path uses SSH, create a separate deployment key pair, install its public key for <code>assetdeploy</code>, and store the private half directly in the protected GitHub Environment. If the team uses Azure Run Command/OIDC instead, skip this SSH deploy-key step and update the workflow accordingly.</li>
-        <li>Commit and push your feature branch; manually open a PR to <code>develop</code>. Tell Kamil the exact Environment variable/secret names, never the values. Do not deploy a feature branch to production.</li>
+        <li>Only if the approved CI network path uses SSH, create a separate deployment key pair, install its public key for <code>assetdeploy</code>, and store the private half directly in the protected GitHub Environment. If IT approves Azure Run Command/OIDC instead, do not paste the SSH example below; ask the platform owner to help replace those workflow steps.</li>
+        <li>Commit and push your feature branch; manually open a PR to <code>develop</code>. Tell Kamil the test job passes and what the deployment gate needs, never the secret values. Do not deploy a feature branch to production.</li>
       </ol>
       <h3>Step 1 — open the cloned project and create Mano's branch</h3>
       <pre><code>cd ITG-DEVOPS-004-ITG-004-
@@ -948,8 +891,8 @@ git fetch origin
 git switch develop
 git pull origin develop
 git switch -c feature/deployment-webserver
-mkdir -p scripts</code></pre>
-      <p>In VS Code, choose <strong>File → Open Folder</strong> and select <code>ITG-DEVOPS-004-ITG-004-</code>. Use <strong>File → New Text File</strong>, save it as <code>scripts/setup-webserver.sh</code>, and paste the complete code below. Create <code>scripts/deploy-release.sh</code> the same way.</p>
+mkdir -p scripts .github/workflows</code></pre>
+      <p>In VS Code, choose <strong>File → Open Folder</strong> and select <code>ITG-DEVOPS-004-ITG-004-</code>. Use <strong>File → New Text File</strong>, save it as <code>scripts/setup-webserver.sh</code>, and paste the complete code below. Create <code>scripts/deploy-release.sh</code> the same way. Later in this section, create the two workflow files under <code>.github/workflows/</code>.</p>
       <h3>Step 2 — create <code>scripts/setup-webserver.sh</code></h3>
       <pre><code>#!/usr/bin/env bash
 set -euo pipefail
@@ -1117,7 +1060,7 @@ ssh -i ~/.ssh/itg-asset-portal-deploy assetdeploy@&lt;VM_PUBLIC_IP&gt; \
   'id &amp;&amp; sudo -n /usr/local/sbin/asset-portal-rollback'</code></pre>
       <p class="small">The last verification's rollback command will report that no previous release exists on a fresh VM; that expected message confirms the restricted sudo command was reached. Never run rollback during a live release just for testing. Keep both private keys local; only the deployment private key goes directly into GitHub's secret field.</p>
       <h3>Step 6 — GitHub production Environment values (SSH-based CI only)</h3>
-      <p class="small">Only complete these SSH-specific entries after the Azure/network owner approves SSH from the selected runner path. If using Azure Run Command/OIDC, do not add these SSH secrets; ask Kamil to revise the deploy and rollback workflows to use that approved method.</p>
+      <p class="small">Only complete these SSH-specific entries after the Azure/network owner approves SSH from the selected runner path. If the team chooses Azure Run Command/OIDC, do not add SSH secrets or use the SSH YAML example; Mano must replace those deployment steps with the approved method.</p>
       <ol>
         <li>In the repository, open <strong>Settings → Environments → New environment</strong>, name it <code>production</code>, and set required reviewers. If you do not have admin permission, ask the repository owner to create it; do not send them a private key.</li>
         <li>Add these as Environment secrets: <code>VM_HOST</code> = VM public IP/DNS, <code>VM_USER</code> = <code>assetdeploy</code>, <code>VM_SSH_KEY</code> = contents of <code>~/.ssh/itg-asset-portal-deploy</code>, and <code>VM_KNOWN_HOSTS</code> = verified host-key line.</li>
@@ -1128,10 +1071,72 @@ ssh -i ~/.ssh/itg-asset-portal-deploy assetdeploy@&lt;VM_PUBLIC_IP&gt; \
 ssh-keyscan -t ed25519 &lt;VM_PUBLIC_IP&gt; &gt; ~/.ssh/itg-asset-known-hosts
 ssh-keygen -lf ~/.ssh/itg-asset-known-hosts</code></pre>
       <p class="small">The two SHA256 fingerprints must match. Only then paste the contents of <code>~/.ssh/itg-asset-known-hosts</code> into <code>VM_KNOWN_HOSTS</code>. Keep <code>VM_HOST</code> exactly the same host/IP form used in that file. Do not blindly trust an unverified <code>ssh-keyscan</code> result. Give Kamil the variable names only.</p>
-      <h3>Step 7 — make and push the PR</h3>
+      <h3>Step 7 — create <code>.github/workflows/deploy.yml</code> (Mano owns this)</h3>
+      <p>This example is for the approved SSH route only. In VS Code, create <code>.github/workflows/deploy.yml</code>, paste this workflow, and save it. It runs the same single Kamil-authored test suite first, then deploys only after the test job passes. Do not open SSH globally to make a GitHub-hosted runner connect; the approved runner/network path must already be in place.</p>
+      <pre><code>name: Test and deploy asset portal
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+        working-directory: tests
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests
+      - name: Start app for browser tests
+        run: |
+          nohup python3 -m http.server 4173 --directory ../app &gt;/tmp/asset-portal-http.log 2&gt;&amp;1 &amp;
+          for attempt in {1..10}; do
+            if curl --fail --silent http://127.0.0.1:4173/ &gt;/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/asset-portal-http.log
+          exit 1
+        working-directory: tests
+      - run: npm test
+        working-directory: tests
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" &gt; ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" &gt; ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Deploy release
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+        run: bash scripts/deploy-release.sh
+      - name: Public health check
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: curl --fail --retry 5 --retry-delay 3 "http://$VM_HOST/"</code></pre>
+      <p class="small">Before merge, Kamil reviews only the test job result and confirms <code>deploy</code> has <code>needs: test</code>. Mano handles the SSH code, secret names and VM deployment details. Store no private key in the repository.</p>
+      <h3>Step 8 — make and push the PR</h3>
       <pre><code>chmod +x scripts/setup-webserver.sh scripts/deploy-release.sh
-git add scripts/setup-webserver.sh scripts/deploy-release.sh
-git commit -m "Add repeatable VM setup and deployment scripts"
+git add scripts/setup-webserver.sh scripts/deploy-release.sh \
+  .github/workflows/deploy.yml .github/workflows/rollback.yml
+git commit -m "Add VM deployment and rollback workflow"
 git push -u origin feature/deployment-webserver</code></pre>
       <p>In GitHub, manually open a PR from <code>feature/deployment-webserver</code> to <code>develop</code>. Wait for checks and review. The production scripts do not run automatically from this feature branch.</p>
       <h3>First-time VM setup</h3>
@@ -1249,7 +1254,8 @@ fi</code></pre>
         <li>Verify both services are active and the public site responds. Capture the rollback log and a working-page screenshot.</li>
         <li>Open a fix PR. Do not delete the failed release until the recovery has been verified and evidence captured.</li>
       </ol>
-      <h3><code>.github/workflows/rollback.yml</code> manual recovery</h3>
+      <h3><code>.github/workflows/rollback.yml</code> manual recovery (Mano creates this file)</h3>
+      <p class="small">In VS Code, save the following example as <code>.github/workflows/rollback.yml</code>. It uses the same protected production SSH secrets Mano configured earlier.</p>
       <pre><code>name: Roll back production
 on:
   workflow_dispatch:
@@ -1361,7 +1367,7 @@ fi</code></pre>
       <h3>Is the demonstrator production-hardened?</h3>
       <p>No. It demonstrates the requested workflow. Real production would additionally require TLS, identity and access control, shared server-side data, audit history, backups, monitoring/alerting, patch management, and approved operational security controls.</p>
       <h3>Who manages deployment credentials?</h3>
-      <p>Mano owns the deploy key and production GitHub Environment. Abinaya supplies non-secret VM outputs after provisioning. Kamil references secret names in workflow code; private keys are never committed or shared with Kamil.</p>
+      <p>Mano owns the deploy key, deployment/rollback workflow files, and production GitHub Environment. Abinaya supplies non-secret VM outputs after provisioning. Mano references the Environment secret names in his workflow; private keys are never committed or shared with Kamil.</p>
       <div class="notice success"><strong>Final readiness gate:</strong> show the application, passing tests, reviewed PR, Azure resources, healthy services, release tags, and rollback evidence only when each is actually available. Clearly identify anything not yet demonstrated.</div>
     </section>
 
