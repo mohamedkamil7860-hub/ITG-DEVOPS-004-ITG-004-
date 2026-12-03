@@ -485,19 +485,37 @@ jobs:
       <h2>M4 · Abinaya — Terraform & Azure</h2>
       <p><strong>Your goal:</strong> create the Azure resources in <strong>Central India</strong>, review the plan, and share the VM address securely with Mano.</p>
       <div class="notice warning"><strong>Different Azure accounts are okay; different targets are not:</strong> Abinaya and Mano may each use their own Azure login. The VM, remote Terraform state, and GitHub Actions identities must all have access to the same approved Azure tenant and subscription. Mano does not need an Azure login just to configure the VM over SSH. If he also needs Azure Portal/CLI access, the subscription owner invites/grants his own account the least-privilege role on the correct tenant/subscription or resource group. Never share accounts, passwords, or personal access tokens, and do not provision resources in a second subscription by accident.</div>
+      <div class="notice"><strong>How to use the two attached tutorials:</strong> follow their beginner-friendly order—prepare tools and access, create project files, validate, review, deploy, and verify. Do not copy their infrastructure or deployment examples into this project: the Terraform tutorial uses a different, Nginx-only website and local state, while the CI/CD tutorial demonstrates GitHub Pages/Azure Static Web Apps. This project uses Terraform for an Azure VM, Apache behind Nginx, remote Terraform state, and GitHub Actions with a protected apply approval.</div>
+      <h3>Abinaya's exact start-to-finish order</h3>
+      <ol>
+        <li><strong>Confirm the approved Azure target first.</strong> Ask the project/subscription owner for the tenant ID, subscription ID, allowed region, budget/quota, remote-state details, and trusted SSH source CIDR. Sign in with your own Azure account; it must be granted access to this same approved tenant and subscription. Do not use a different personal subscription.</li>
+        <li><strong>Get Mano's public-key details.</strong> Request only his VM admin public key and the approved public IP/CIDR for SSH. He keeps the private key. If the team has no approved way to create or use the key because of company-device restrictions, stop and ask IT/the Azure owner for an approved access method.</li>
+        <li><strong>Clone and open the repository.</strong> On an approved development computer, open a terminal in the folder where you keep projects. Run this once if you have not cloned the repository before:</li>
+      </ol>
+      <pre><code>git clone https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-.git
+cd ITG-DEVOPS-004-ITG-004-
+git fetch origin
+git switch --track origin/develop</code></pre>
+      <p class="small">If the repository is already cloned, open that existing folder in VS Code, then run <code>git fetch origin</code>, <code>git switch develop</code>, and <code>git pull --ff-only origin develop</code> instead. In VS Code, choose <strong>File → Open Folder</strong> and select the cloned <code>ITG-DEVOPS-004-ITG-004-</code> folder. Do not clone a second copy inside the existing repository.</p>
+      <ol start="4">
+        <li><strong>Create your own feature branch from develop.</strong> Run the following in the repository terminal. The folder command is for Git Bash/Linux/macOS; alternatively, create the two folders in VS Code Explorer.</li>
+      </ol>
+      <pre><code>git switch -c feature/terraform-azure
+mkdir -p terraform .github/workflows</code></pre>
+      <p>In VS Code Explorer, create these files in the exact folders shown. The full example code for each file appears below in this section.</p>
+      <pre><code>terraform/
+├── provider.tf
+├── variables.tf
+├── main.tf
+├── outputs.tf
+├── backend.tf
+└── terraform.tfvars.example
+.github/
+└── workflows/
+    └── terraform.yml</code></pre>
       <h3>Phase 1 — create the Terraform code files (Abinaya owns these)</h3>
       <ol>
-        <li>Ask the project/subscription owner which Azure <strong>tenant ID</strong>, <strong>subscription ID</strong>, region, budget, and trusted SSH public IP/CIDR to use. Confirm the subscription has approval/quota for the VM. Do not guess or use a personal subscription.</li>
-        <li>Ask Mano for the VM admin <strong>public SSH key</strong> and the public IP/CIDR that needs SSH access. Accept only the public key (usually ends in the key comment, not a private-key block); Mano keeps the matching private key on his own workstation.</li>
-        <li>Sign in with your own Azure account. It needs permission to create the requested resources in that target subscription. In VS Code, open the cloned repository and create your feature branch:</li>
-      </ol>
-      <pre><code>git fetch origin
-git switch develop
-git pull origin develop
-git switch -c feature/terraform-azure
-      mkdir -p terraform .github/workflows</code></pre>
-      <ol start="3">
-        <li>Create the six Terraform files and <code>.github/workflows/terraform.yml</code>. The YAML checks the Terraform files you own, so you can keep the changes and review together. Ask the Azure owner to configure OIDC identities and backend access; Kamil can review the PR, but does not need to create this workflow.</li>
+        <li>Create the six Terraform files listed above and <code>.github/workflows/terraform.yml</code>, using the matching examples below. The YAML checks the Terraform files you own, so you can keep the changes and review together. Ask the Azure owner to configure OIDC identities and backend access; Kamil can review the PR, but does not need to create this workflow.</li>
         <li>Get the team's backend storage ready before using the shared CI pipeline. If you have permission, provision a private Azure Blob container in the same agreed target subscription using the approved process. If you do not have permission, ask the subscription owner/platform admin. Do not try to bootstrap this backend from the Terraform state that it will store.</li>
       </ol>
       <h3>Phase 2 — check code and workflow</h3>
