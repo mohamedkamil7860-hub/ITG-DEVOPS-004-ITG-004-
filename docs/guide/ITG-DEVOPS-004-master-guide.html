@@ -123,14 +123,71 @@ git push -u origin develop</code></pre>
 git switch develop
 git pull origin develop
 git switch -c feature/asset-registration</code></pre>
-      <div class="notice warning"><strong>Branch rule:</strong> Ishwa and Nisha use different feature branches. Kamil coordinates CI changes; Abinaya owns <code>terraform/</code>; Mano owns <code>deployment/</code>. If two people need the same file, agree who edits it first and merge that PR before the second change.</div>
+      <div class="notice warning"><strong>Branch rule:</strong> Ishwa and Nisha use different feature branches. Kamil coordinates CI changes; Abinaya owns <code>terraform/</code>; Mano owns <code>scripts/</code> and server configuration. If two people need the same file, agree who edits it first and merge that PR before the second change.</div>
       <h3>One-time team agreement</h3>
       <ol>
-        <li>Use the project folders exactly as in the master spec: <code>app/</code>, <code>tests/</code>, <code>terraform/</code>, <code>deployment/</code>, and <code>.github/workflows/</code>.</li>
+        <li>Use the repository layout below. The setup script writes the Apache/Nginx configuration on the VM, so a separate <code>deployment/</code> folder is not required.</li>
         <li>The app is a static HTML/CSS/JavaScript site. Nginx accepts public traffic; Apache serves the static site on localhost.</li>
         <li>Browser <code>localStorage</code> is the data store for this class project. It persists in one browser profile, not between different users' devices.</li>
         <li>Before merging a feature, pull the latest <code>develop</code>, run the checks, open a PR into <code>develop</code>, and wait for review and green checks.</li>
       </ol>
+      <h3>Recommended repository structure</h3>
+      <pre><code>ITG-DEVOPS-004/
+├── app/
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── tests/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── asset-portal.spec.js
+│   ├── browser.spec.js
+│   └── playwright.config.js
+├── terraform/
+│   ├── provider.tf
+│   ├── variables.tf
+│   ├── main.tf
+│   ├── outputs.tf
+│   ├── backend.tf
+│   └── terraform.tfvars.example
+├── scripts/
+│   ├── setup-webserver.sh
+│   └── deploy-release.sh
+├── .github/
+│   └── workflows/
+│       ├── pr-check.yml
+│       ├── test.yml
+│       ├── terraform.yml
+│       ├── deploy.yml
+│       └── rollback.yml
+├── .gitignore
+├── package.json
+├── README.md
+└── PROJECT.md</code></pre>
+      <p class="small"><code>browser.spec.js</code> and <code>playwright.config.js</code> are additional files for a real browser-refresh persistence check (TC07). The root <code>package.json</code> is a small support file so Node can import the app's ES module in business tests. These additions support the required tree without changing the app/deployment folder structure. Never commit <code>node_modules/</code>, <code>terraform.tfvars</code>, Terraform state/plan files, deployment private keys, or credentials.</p>
+      <h3>Exact first-push order (repository already exists)</h3>
+      <ol>
+        <li><strong>Kamil publishes the shared integration branch first:</strong> create <code>develop</code> from current <code>main</code> and push it. This is branch setup, not an application feature push.</li>
+        <li><strong>After develop exists, everyone creates their own feature branch from it.</strong> Do not create the branches from <code>main</code>, and do not push directly to <code>main</code>.</li>
+        <li><strong>Suggested feature branches:</strong> Kamil <code>feature/testing-cicd</code>; Ishwa <code>feature/asset-registration</code>; Nisha <code>feature/asset-allocation</code>; Abinaya <code>feature/terraform-azure</code>; Mano <code>feature/deployment-webserver</code>.</li>
+        <li>Feature branch pushes can happen in parallel once <code>develop</code> exists. The logical integration order is repository/check scaffolding → app/test contract agreed → application and Terraform PRs reviewed into develop → Mano configures server after Abinaya provisions the VM → PR from develop to main only when all release prerequisites pass.</li>
+        <li>Each contributor opens their own PR to <code>develop</code>. A push does not create a PR automatically. Wait for checks and a different member's review before merge.</li>
+      </ol>
+      <pre><code># Kamil: run once to publish develop
+git clone https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-.git
+cd ITG-DEVOPS-004-ITG-004-
+git switch main
+git pull origin main
+git switch -c develop
+git push -u origin develop
+
+# Every member after Kamil publishes develop (change branch name per person)
+git fetch origin
+git switch develop
+git pull origin develop
+git switch -c feature/your-task-name
+git push -u origin feature/your-task-name
+# Then open a PR in GitHub: base=develop, compare=your-task branch.</code></pre>
     </section>
 
     <section id="workflow">
@@ -257,10 +314,11 @@ let assets = loadAssets();
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test script.test.js &amp;&amp; playwright test browser.spec.js"
+    "test": "node --test asset-portal.spec.js &amp;&amp; playwright test browser.spec.js"
   }
 }</code></pre>
-      <p class="small">Install the browser test runner with <code>npm install --save-dev @playwright/test</code> from <code>tests/</code>, commit the generated <code>package-lock.json</code>, and add <code>tests/browser.spec.js</code> plus Playwright's web-server configuration. The browser test must open the real app, create an asset, reload, and confirm the asset remains.</p>
+      <p class="small">Install the browser test runner with <code>npm install --save-dev @playwright/test</code> from <code>tests/</code>, commit the generated <code>package-lock.json</code>, and add <code>tests/browser.spec.js</code> plus Playwright's web-server configuration. The browser test must open the real app, create an asset, reload, and confirm the asset remains. The full suite runs only when a PR targets develop or main; feature pushes run the lightweight repository check. Keep unfinished implementation in progress or a draft PR; do not merge until the full suite passes.</p>
+      <div class="notice warning"><strong>First CI PR:</strong> this repository is being bootstrapped and does not yet contain <code>app/</code>, the business exports, or all required files. Draft the workflows while the team builds, but refresh Kamil's feature branch from <code>develop</code> and open its PR only after Ishwa/Nisha's app API/UI and the required tree are present. The first full run must pass before branch protection requires it. This is a one-time bootstrap ordering note; once CI is active, every PR to develop/main runs the full suite.</div>
       <h3><code>tests/playwright.config.js</code> for the static app</h3>
       <pre><code>import { defineConfig } from "@playwright/test";
 
@@ -297,37 +355,98 @@ test("registered asset remains after browser refresh", async ({ page }) =&gt; {
 });</code></pre>
       <p class="small">These selectors are an agreed UI contract, not facts about the current app until Ishwa implements them. Keep generated IDs safe for use in test IDs (or use a stable asset row selector and locate it by text). The test intentionally uses a disposable browser context so demo records do not leak into a presenter's normal browser.</p>
       <ol start="4">
-        <li>Create <code>tests/script.test.js</code> and include TC01–TC06: registration, search, allocation, return, status update, and duplicate prevention. Tests must call real application business logic and fail on incorrect behavior. Add a real browser end-to-end test for TC07 persistence across refresh; a Node-only unit test is not evidence of a browser refresh.</li>
+        <li>Create <code>tests/asset-portal.spec.js</code> and include TC01–TC06: registration, search, allocation, return, status update, and duplicate prevention. Tests must call real application business logic and fail on incorrect behavior. Add a real browser end-to-end test for TC07 persistence across refresh; a Node-only unit test is not evidence of a browser refresh.</li>
         <li>Add <code>.github/workflows/pr-check.yml</code> for push and PR validation. Add <code>.github/workflows/test.yml</code> for PRs targeting <code>develop</code> and <code>main</code>.</li>
         <li>Confirm that the test workflow succeeds on a clean checkout before requiring its check in branch rules.</li>
         <li>In GitHub → Settings → Rules/Branches, protect <code>main</code> and <code>develop</code>: require a PR, at least one approval, and passing status checks; block force-pushes and deletion.</li>
         <li>Review PRs for scope, tests, secrets, and workflow status. Do not approve your own PR.</li>
       </ol>
-      <h3>Example real test for duplicate allocation</h3>
+      <h3><code>tests/asset-portal.spec.js</code> — paste the complete TC01–TC06 suite</h3>
+      <p class="small">Before committing, Ishwa and Nisha must implement these named pure-function exports in <code>app/app.js</code> using the signatures below. Kamil agrees this interface with them first; this keeps CI testing the actual application rules instead of a duplicate test-only implementation.</p>
       <pre><code>import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocateAsset } from "../app/app.js";
+import {
+  registerAsset,
+  searchAssets,
+  allocateAsset,
+  returnAsset,
+  updateAssetStatus
+} from "../app/app.js";
 
-test("blocks a second active allocation", () =&gt; {
-  const assets = [{
+function freshAssets() {
+  return [];
+}
+
+function asset(overrides = {}) {
+  return {
     id: "LAP-001",
+    type: "Laptop",
+    manufacturer: "Demo Manufacturer",
+    model: "Demo Model",
+    purchaseDate: "2026-01-15",
     status: "Available",
-    activeAllocation: null
-  }];
+    activeAllocation: null,
+    ...overrides
+  };
+}
+
+test("TC01: registers a valid asset", () =&gt; {
+  const assets = freshAssets();
+  registerAsset(assets, asset());
+  assert.equal(assets.length, 1);
+  assert.equal(assets[0].id, "LAP-001");
+  assert.equal(assets[0].status, "Available");
+});
+
+test("TC02: finds an asset with a case-insensitive search", () =&gt; {
+  const assets = [asset()];
+  assert.deepEqual(searchAssets(assets, "demo model"), [assets[0]]);
+  assert.deepEqual(searchAssets(assets, "missing"), []);
+});
+
+test("TC03: allocates an available asset to an employee", () =&gt; {
+  const assets = [asset()];
   allocateAsset(assets, "LAP-001", "E-100", "Asha");
   assert.equal(assets[0].status, "Allocated");
+  assert.deepEqual(
+    { employeeId: assets[0].activeAllocation.employeeId,
+      employeeName: assets[0].activeAllocation.employeeName },
+    { employeeId: "E-100", employeeName: "Asha" }
+  );
+});
+
+test("TC04: returns an allocated asset", () =&gt; {
+  const assets = [asset({
+    status: "Allocated",
+    activeAllocation: { employeeId: "E-100", employeeName: "Asha" }
+  })];
+  returnAsset(assets, "LAP-001");
+  assert.equal(assets[0].status, "Available");
+  assert.equal(assets[0].activeAllocation, null);
+});
+
+test("TC05: changes status when no allocation conflicts", () =&gt; {
+  const assets = [asset()];
+  updateAssetStatus(assets, "LAP-001", "Under Maintenance");
+  assert.equal(assets[0].status, "Under Maintenance");
+});
+
+test("TC06: blocks a second active allocation", () =&gt; {
+  const assets = [asset()];
+  allocateAsset(assets, "LAP-001", "E-100", "Asha");
   assert.throws(
     () =&gt; allocateAsset(assets, "LAP-001", "E-200", "Ravi"),
-    /not available/
+    /not available/i
   );
 });</code></pre>
-      <p class="small">Keep browser startup behind a <code>typeof document !== "undefined"</code> check so importing <code>app.js</code> in Node does not try to access the DOM. Add the other six test cases using the same real application functions.</p>
+      <p class="small">The required signatures are <code>registerAsset(assets, asset)</code>, <code>searchAssets(assets, query)</code>, <code>allocateAsset(assets, assetId, employeeId, employeeName)</code>, <code>returnAsset(assets, assetId)</code>, and <code>updateAssetStatus(assets, assetId, status)</code>. Each mutator updates and returns the same array; invalid actions throw an Error with a useful message. Keep browser startup behind <code>typeof document !== "undefined"</code> so Node imports remain safe. TC07 is the separate real-browser refresh test. PRs to develop/main run the suite; feature pushes run only the lightweight repository check. The develop-to-main PR and main deployment run tests again.</p>
       <h3><code>.github/workflows/pr-check.yml</code></h3>
       <pre><code>name: PR validation
 on:
   push:
-    branches: ["**"]
+    branches: ["feature/**"]
   pull_request:
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -343,17 +462,28 @@ jobs:
           test -f app/styles.css
           test -f app/app.js
           test -f tests/package.json
-          test -f tests/script.test.js
+          test -f tests/asset-portal.spec.js
           test -d terraform
-          test -d deployment</code></pre>
-      <p class="small">Add the required-file step only after the team has created these files/directories; otherwise the initial setup PR will fail by design.</p>
+          test -d scripts</code></pre>
+      <p class="small">This lightweight check runs on feature pushes. Enable the full required-file list only after the baseline PR has added the required structure, or the initial bootstrap PR will fail. It deliberately does not run functional tests on every feature push.</p>
+      <h3>Kamil's exact file creation steps</h3>
+      <ol>
+        <li>In VS Code, choose <strong>File → Open Folder</strong> and select the cloned <code>ITG-DEVOPS-004-ITG-004-</code> folder. Open <strong>Terminal → New Terminal</strong> and run <code>git status</code> to confirm the terminal is at the repository root.</li>
+        <li>Switch to <code>develop</code> and make Kamil's own branch (do not work directly on develop):</li>
+      </ol>
+      <pre><code>git fetch origin
+git switch develop
+git pull origin develop
+git switch -c feature/testing-cicd
+mkdir -p .github/workflows tests</code></pre>
+      <ol start="3">
+        <li>In VS Code Explorer create the files at the exact paths shown below. Paste the corresponding code blocks, save, run checks locally, commit, push <code>feature/testing-cicd</code>, and manually open a PR with base <code>develop</code>.</li>
+      </ol>
       <h3><code>.github/workflows/test.yml</code></h3>
       <pre><code>name: Automated tests
 on:
-        push:
-          branches: ["**"]
-        pull_request:
-          branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -423,14 +553,7 @@ jobs:
         env:
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
-          RELEASE_ROOT: /var/www/asset-portal/releases
-        run: |
-          RELEASE_ID="$GITHUB_SHA"
-          ssh "$VM_USER@$VM_HOST" \
-            "install -d -m 755 '$RELEASE_ROOT/$RELEASE_ID'"
-          rsync -az --delete app/ "$VM_USER@$VM_HOST:$RELEASE_ROOT/$RELEASE_ID/"
-          ssh "$VM_USER@$VM_HOST" \
-            "sudo /usr/local/sbin/asset-portal-activate '$RELEASE_ID'"
+        run: bash scripts/deploy-release.sh
       - name: Public health check
         env:
           VM_HOST: ${{ secrets.VM_HOST }}
@@ -445,12 +568,48 @@ jobs:
       <p><strong>Your goal:</strong> create the Azure resources in <strong>Central India</strong>, review the plan, and share the VM address securely with Mano.</p>
       <ol>
         <li>Confirm the subscription, budget, VM size, naming prefix, and the team's public IP/CIDR for SSH access.</li>
-        <li>Create <code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, and <code>outputs.tf</code> at the repository root.</li>
-        <li>Use Azure CLI authentication locally: <code>az login</code>, select the correct subscription, then run Terraform commands from <code>terraform/</code>.</li>
-        <li>Run <code>terraform fmt -recursive</code>, <code>terraform init</code>, <code>terraform validate</code>, and <code>terraform plan</code>. Inspect every planned resource and cost before apply.</li>
-        <li>Push branch <code>feature/terraform-azure</code>; open a PR into <code>develop</code>. Never commit state files, credentials, or a private SSH key.</li>
-        <li>After review, apply from the approved environment/process. Immediately after the VM is ready, run <code>terraform output vm_public_ip</code>, <code>terraform output vm_admin_username</code>, and share those outputs plus the configured SSH source CIDR with Mano in the agreed team channel. These are connection details, not the private SSH key. In an automated setup, expose the outputs through the approved infrastructure pipeline/shared configuration store instead of relying on chat.</li>
+        <li>In VS Code, choose <strong>File → Open Folder</strong> and select the cloned repository. Open a terminal at its root, then switch to Abinaya's feature branch and create the Terraform folder/files:</li>
       </ol>
+      <pre><code>git fetch origin
+git switch develop
+git pull origin develop
+git switch -c feature/terraform-azure
+mkdir -p terraform</code></pre>
+      <ol start="3">
+        <li>Create <code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, and <code>terraform.tfvars.example</code>. Paste the matching code below into each file.</li>
+        <li>Install Terraform and Azure CLI, authenticate, select the intended subscription, and make sure the allowed SSH CIDR is the current trusted public IP with <code>/32</code>.</li>
+        <li>Before a team CI run, arrange a secured Azure Blob backend with locking and OIDC identities; do not use ephemeral GitHub runner local state.</li>
+        <li>Run the local checks below, inspect the plan and cost, push the branch, then manually open a PR to <code>develop</code>. Never commit state files, credentials, or a private SSH key.</li>
+        <li>After a reviewed Terraform change reaches <code>main</code>, use the protected <code>terraform-apply</code> Environment approval. Immediately after apply, share VM IP, admin username, and allowed SSH CIDR with Mano.</li>
+      </ol>
+      <pre><code># From the repository root, authenticate first:
+az login
+az account set --subscription "&lt;YOUR-SUBSCRIPTION-ID&gt;"
+
+# Create your local private values file from the safe template.
+cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+# Edit terraform/terraform.tfvars locally. It is gitignored.
+
+cd terraform
+terraform fmt -recursive
+# Initialize the SAME remote state backend used by GitHub Actions.
+# Replace these placeholders with the approved backend values:
+terraform init \
+  -backend-config="resource_group_name=&lt;TFSTATE_RESOURCE_GROUP&gt;" \
+  -backend-config="storage_account_name=&lt;TFSTATE_STORAGE_ACCOUNT&gt;" \
+  -backend-config="container_name=&lt;TFSTATE_CONTAINER&gt;" \
+  -backend-config="key=itg-devops-004.tfstate" \
+  -backend-config="use_azuread_auth=true"
+terraform validate
+terraform plan -var-file=terraform.tfvars
+# Only after plan review and approved change:
+terraform apply -var-file=terraform.tfvars</code></pre>
+      <pre><code># After apply succeeds, collect non-secret handoff values for Mano:
+terraform output -raw vm_public_ip
+terraform output -raw vm_admin_username
+# Also tell Mano which trusted SSH CIDR was applied.
+# Share these connection details promptly in the agreed team channel.
+# Never send an SSH private key or Terraform state.</code></pre>
       <h3><code>terraform/provider.tf</code></h3>
       <pre><code>terraform {
   required_version = "&gt;= 1.6.0"
@@ -617,6 +776,19 @@ output "vm_public_ip" {
 output "vm_admin_username" {
   value = var.admin_username
 }</code></pre>
+      <h3><code>terraform/terraform.tfvars.example</code></h3>
+      <pre><code>subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "centralindia"
+name_prefix     = "itgassetportal"
+admin_username  = "azureuser"
+ssh_public_key  = "ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBLIC_KEY"
+ssh_allowed_cidr = "203.0.113.10/32"</code></pre>
+      <p class="small">This is a template, not deployable values. Replace the sample subscription, public SSH key and trusted CIDR in the local <code>terraform.tfvars</code> (never commit that file). The SSH public key is safe to register on the VM; never use or share the private key in Terraform.</p>
+      <h3><code>terraform/backend.tf</code></h3>
+      <pre><code>terraform {
+  backend "azurerm" {}
+}</code></pre>
+      <p class="small">The CI workflow supplies the backend's resource group, storage account, container and state key at <code>terraform init</code>. Before local init, Abinaya and the repository owner must create/approve a dedicated Azure Storage account and private blob container, enable blob versioning/soft delete, and give the team the exact resource group, account, container, and state-key values. Use the same values locally and in GitHub variables. Do not store backend configuration or Terraform state inside the state it is meant to hold.</p>
       <p class="small">This is a demo starting point. Azure quotas, VM availability, pricing, and AzureRM provider behavior depend on the subscription. Inspect the plan before apply.</p>
       <h3>Remote Terraform state (set up before using Actions)</h3>
       <p>GitHub-hosted runners are temporary. Local Terraform state on a runner disappears after a job and cannot safely coordinate plan/apply. Before enabling the CI plan/apply jobs, Abinaya must bootstrap a private Azure Storage Account and Blob container for Terraform state, enable storage versioning/soft delete, restrict access to the team/workflow identities, and configure locking. Do not put this state account inside the same Terraform stack whose state it stores.</p>
@@ -634,7 +806,13 @@ terraform {
 *.tfstate.*
 *.tfplan
 crash.log
-crash.*.log</code></pre>
+crash.*.log
+terraform/terraform.tfvars
+terraform/terraform.tfvars.*
+!terraform/terraform.tfvars.example
+node_modules/
+playwright-report/</code></pre>
+      <p>Save those entries in <code>.gitignore</code> at the repository root. Then stage the template explicitly along with the Terraform source.</p>
       <h3><code>.github/workflows/terraform.yml</code> plan checks</h3>
       <pre><code>name: Terraform validation and plan
 on:
@@ -744,6 +922,16 @@ jobs:
             -backend-config="use_azuread_auth=true"
       - run: terraform apply -auto-approve tfplan</code></pre>
       <p class="small">This deliberately runs only unauthenticated fmt/init/validate on PRs. The authenticated plan runs after a reviewed Terraform change reaches <code>main</code> and uses a dedicated <code>terraform-plan</code> GitHub Environment with a least-privilege Azure plan identity via OIDC (plus the backend permissions needed to read state/manage its lock). Configure its federated credential to trust only this repository and the intended branch/environment. It publishes the exact binary plan reviewed in the Actions log; treat that short-lived artifact as sensitive because plans can contain values, restrict access, and do not download/share it casually. The apply job uses a separate write-enabled identity and is held at the <code>terraform-apply</code> Environment approval gate; require an authorized infrastructure operator to approve after reviewing the plan-job log. It applies the same plan artifact rather than silently recalculating a different plan. Configure the remote backend before running either job; both jobs must initialize the exact same backend/key. Never commit <code>.tfstate</code>. Check GitHub plan support for required Environment reviewers.</p>
+      <h3>GitHub checks and PR rules: exact operation order</h3>
+      <ol>
+        <li><strong>Initial bootstrap exception:</strong> because this repository does not yet contain the app/test code, first merge the reviewed app, Terraform, and scripts structure by manual review. Kamil waits until the shared app API, UI test IDs, test files, and required folders exist on <code>develop</code>, updates his branch from develop, then opens the PR that introduces <code>test.yml</code>. That first CI PR must pass the complete suite before merging. This avoids a knowingly red bootstrap check; it is not the ongoing workflow.</li>
+        <li>After the CI workflow PR merges, feature pushes run only the lightweight <code>pr-check.yml</code>; a PR targeting develop/main runs the full <code>test.yml</code> suite. Do not enable the required test status check before its first successful run.</li>
+        <li>Wait until each required workflow check has run once. In repository Settings → Rules → Branch rules, protect <code>develop</code> and <code>main</code>; require PRs, one approval from someone other than the author, resolved conversations, and the exact successful checks shown by GitHub. Block force pushes and branch deletion.</li>
+        <li>Each contributor manually opens their own PR to <code>develop</code>. The <code>pull_request</code> test runs on GitHub's proposed merge commit, so it tests the feature together with the current develop branch. Do not merge until it passes.</li>
+        <li>When integrated features are ready, open a separate PR from <code>develop</code> to <code>main</code>. The same full suite runs again. Merge only after approval and passing checks.</li>
+        <li>The push to <code>main</code> starts <code>deploy.yml</code>, which runs tests again and only deploys through a job with <code>needs: test</code>. Terraform apply has its own protected approval environment; it is not part of routine application deployment.</li>
+      </ol>
+      <div class="notice warning"><strong>Setup note:</strong> don't require a named status check until it has appeared at least once in GitHub. Initially require PRs and reviews, then select the exact check names once the first workflow run finishes. Do not temporarily push directly to main to make Actions run.</div>
       <div class="notice warning"><strong>Security:</strong> never allow SSH from <code>0.0.0.0/0</code> for this project. Use the team's trusted public IP with a <code>/32</code> CIDR. Keep the private key local; provide only the public key to Terraform. Terraform apply may create billable resources.</div>
     </section>
 
@@ -751,16 +939,203 @@ jobs:
       <h2>M5 · Mano — VM, Apache/Nginx, deployment & rollback</h2>
       <p><strong>Your goal:</strong> configure the VM once, then make every app release repeatable and recoverable.</p>
       <ol>
-        <li>Coordinate with Abinaya while Terraform apply runs. As soon as it completes, receive the VM public IP/hostname, admin username, and allowed SSH source CIDR through the agreed team channel or shared configuration store. Confirm your source IP is allowed before trying SSH. Never ask Abinaya to send you a private key.</li>
-        <li>Install Apache and Nginx; keep Apache bound to localhost port 8080. Nginx listens publicly on port 80 and proxies to Apache.</li>
-        <li>Prepare versioned release folders, such as <code>/var/www/asset-portal/releases/&lt;commit-sha&gt;</code>, and a <code>current</code> symlink for Apache's document root.</li>
-        <li>Add <code>deployment/nginx/asset-portal.conf</code> and Apache site configuration. Validate with <code>nginx -t</code> and <code>apachectl configtest</code>.</li>
-        <li>Write <code>deployment/deploy.sh</code> to copy the built/static <code>app/</code> files into a new release, atomically switch <code>current</code>, reload Apache/Nginx, and run an HTTP health check.</li>
-        <li>Write <code>deployment/rollback.sh</code> to switch <code>current</code> to the previous known-good release, reload services, and verify HTTP 200.</li>
-        <li>Own the VM-side deployment setup: create a dedicated deploy account, then create a key pair on your secure workstation with <code>ssh-keygen -t ed25519 -C "itg-asset-portal-deploy" -f ~/.ssh/itg-asset-portal-deploy</code>. Install only the public key (<code>~/.ssh/itg-asset-portal-deploy.pub</code>) in the VM deploy user's <code>~/.ssh/authorized_keys</code>; keep the private key (<code>~/.ssh/itg-asset-portal-deploy</code>) only on your secure workstation until you enter it directly in GitHub Environment secrets. Verify the VM host key and configure the required restricted sudo command.</li>
-        <li>Create the protected GitHub <code>production</code> Environment yourself (requires repository admin access). Add <code>VM_HOST</code>, <code>VM_USER</code>, and <code>VM_KNOWN_HOSTS</code> as Environment secrets or variables per policy; paste the private key file directly into the <code>VM_SSH_KEY</code> Environment secret field. Never send the private key to Kamil, paste it into chat, or commit it. If you lack permission, ask the repository owner to grant the required access rather than sending the key to another teammate. Protect the Environment with a required reviewer if supported for the project.</li>
-        <li>Tell Kamil the exact Environment and secret/variable names—not their secret values—so he can reference them in the Actions YAML. Coordinate with M1/M2 on which directory is deployable. Do not deploy from a feature branch to production.</li>
+        <li>Before Azure is created, generate your own admin SSH key pair locally with <code>ssh-keygen -t ed25519 -C "mano-vm-admin" -f ~/.ssh/itg-asset-admin</code>. Send Abinaya only <code>~/.ssh/itg-asset-admin.pub</code> for Terraform's <code>ssh_public_key</code>. Keep <code>~/.ssh/itg-asset-admin</code> private and local; do not send it to the team.</li>
+        <li>After Abinaya's approved apply, get the VM IP, username, and applied SSH CIDR in the agreed team channel. Open this cloned repository in VS Code; use the commands below to create <code>feature/deployment-webserver</code> from <code>develop</code>.</li>
+        <li>Connect to the VM as the Terraform admin user using your local admin key. Create the two exact repository files below: <code>scripts/setup-webserver.sh</code> and <code>scripts/deploy-release.sh</code>. Paste the complete code into each file.</li>
+        <li>Run the web-server setup script on the VM once. It installs Apache/Nginx, writes their configs, creates the restricted deploy account, and installs root-owned activation/rollback helpers. Apache serves the <code>current</code> release on localhost:8080; Nginx accepts public HTTP on port 80 and proxies to Apache.</li>
+        <li>Create a separate deployment key pair locally. Install only its public key for the VM's <code>assetdeploy</code> user. Keep the private deploy key local until you paste it directly into GitHub's protected Environment secret field.</li>
+        <li>Commit and push your feature branch; manually open a PR to <code>develop</code>. Tell Kamil the exact Environment variable/secret names, never the values. Do not deploy a feature branch to production.</li>
       </ol>
+      <h3>Step 1 — open the cloned project and create Mano's branch</h3>
+      <pre><code>cd ITG-DEVOPS-004-ITG-004-
+git fetch origin
+git switch develop
+git pull origin develop
+git switch -c feature/deployment-webserver
+mkdir -p scripts</code></pre>
+      <p>In VS Code, choose <strong>File → Open Folder</strong> and select <code>ITG-DEVOPS-004-ITG-004-</code>. Use <strong>File → New Text File</strong>, save it as <code>scripts/setup-webserver.sh</code>, and paste the complete code below. Create <code>scripts/deploy-release.sh</code> the same way.</p>
+      <h3>Step 2 — create <code>scripts/setup-webserver.sh</code></h3>
+      <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Run this script with sudo: sudo bash setup-webserver.sh" &gt;&amp;2
+  exit 1
+fi
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y apache2 nginx curl
+
+if ! id assetdeploy &gt;/dev/null 2&gt;&amp;1; then
+  useradd --create-home --shell /bin/bash --gid www-data assetdeploy
+fi
+install -d -o assetdeploy -g www-data -m 2755 /var/www/asset-portal/releases
+install -d -o root -g www-data -m 0755 /var/www/asset-portal
+install -d -o assetdeploy -g www-data -m 0700 /home/assetdeploy/.ssh
+touch /home/assetdeploy/.ssh/authorized_keys
+chown assetdeploy:www-data /home/assetdeploy/.ssh/authorized_keys
+chmod 0600 /home/assetdeploy/.ssh/authorized_keys
+
+if grep -qx 'Listen 80' /etc/apache2/ports.conf; then
+  sed -i '/^Listen 80$/d' /etc/apache2/ports.conf
+fi
+grep -qxF 'Listen 127.0.0.1:8080' /etc/apache2/ports.conf \
+  || echo 'Listen 127.0.0.1:8080' &gt;&gt; /etc/apache2/ports.conf
+
+cat &gt; /etc/apache2/sites-available/asset-portal.conf &lt;&lt;'APACHE'
+&lt;VirtualHost 127.0.0.1:8080&gt;
+    ServerName localhost
+    DocumentRoot /var/www/asset-portal/current
+    &lt;Directory /var/www/asset-portal/current&gt;
+        Options -Indexes
+        AllowOverride None
+        Require all granted
+    &lt;/Directory&gt;
+    ErrorLog ${APACHE_LOG_DIR}/asset-portal-error.log
+    CustomLog ${APACHE_LOG_DIR}/asset-portal-access.log combined
+&lt;/VirtualHost&gt;
+APACHE
+
+a2dissite 000-default
+a2ensite asset-portal
+
+cat &gt; /etc/nginx/sites-available/asset-portal &lt;&lt;'NGINX'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+NGINX
+ln -sfn /etc/nginx/sites-available/asset-portal /etc/nginx/sites-enabled/asset-portal
+rm -f /etc/nginx/sites-enabled/default
+
+cat &gt; /usr/local/sbin/asset-portal-activate &lt;&lt;'ACTIVATE'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$#" -eq 1 &amp;&amp; "$1" =~ ^[0-9a-f]{40}$ ]] || {
+  echo "Usage: asset-portal-activate &lt;40-character-commit-sha&gt;" &gt;&amp;2
+  exit 2
+}
+root=/var/www/asset-portal
+new="$root/releases/$1"
+[[ -d "$new" ]] || { echo "Release not found: $new" &gt;&amp;2; exit 1; }
+chmod -R u=rwX,g=rX,o=rX "$new"
+if [[ -L "$root/current" ]]; then
+  ln -sfn "$(readlink -f "$root/current")" "$root/previous.next"
+  mv -Tf "$root/previous.next" "$root/previous"
+fi
+ln -sfn "$new" "$root/current.next"
+mv -Tf "$root/current.next" "$root/current"
+if ! nginx -t || ! systemctl reload apache2 || ! systemctl reload nginx \
+  || ! curl --fail --silent --show-error http://127.0.0.1/ &gt;/dev/null; then
+  if [[ -L "$root/previous" ]]; then
+    ln -sfn "$(readlink -f "$root/previous")" "$root/current.next"
+    mv -Tf "$root/current.next" "$root/current"
+    systemctl reload apache2 || true
+    systemctl reload nginx || true
+  fi
+  echo "Activation or health check failed." &gt;&amp;2
+  exit 1
+fi
+ACTIVATE
+
+cat &gt; /usr/local/sbin/asset-portal-rollback &lt;&lt;'ROLLBACK'
+#!/usr/bin/env bash
+set -euo pipefail
+root=/var/www/asset-portal
+[[ "$#" -eq 0 ]] || { echo "This command takes no arguments." &gt;&amp;2; exit 2; }
+[[ -L "$root/current" &amp;&amp; -L "$root/previous" ]] || {
+  echo "Current or previous release is missing." &gt;&amp;2
+  exit 1
+}
+current="$(readlink -f "$root/current")"
+previous="$(readlink -f "$root/previous")"
+[[ -d "$previous" ]] || { echo "Previous release is missing." &gt;&amp;2; exit 1; }
+ln -sfn "$previous" "$root/current.next"
+mv -Tf "$root/current.next" "$root/current"
+ln -sfn "$current" "$root/previous.next"
+mv -Tf "$root/previous.next" "$root/previous"
+if ! systemctl reload apache2 || ! systemctl reload nginx \
+  || ! curl --fail --silent --show-error http://127.0.0.1/ &gt;/dev/null; then
+  echo "Rollback health check failed." &gt;&amp;2
+  exit 1
+fi
+ROLLBACK
+
+chown root:root /usr/local/sbin/asset-portal-activate /usr/local/sbin/asset-portal-rollback
+chmod 0755 /usr/local/sbin/asset-portal-activate /usr/local/sbin/asset-portal-rollback
+cat &gt; /etc/sudoers.d/asset-portal-deploy &lt;&lt;'SUDOERS'
+assetdeploy ALL=(root) NOPASSWD: /usr/local/sbin/asset-portal-activate *, /usr/local/sbin/asset-portal-rollback
+SUDOERS
+chmod 0440 /etc/sudoers.d/asset-portal-deploy
+visudo -cf /etc/sudoers.d/asset-portal-deploy
+
+apachectl configtest
+nginx -t
+systemctl enable --now apache2 nginx
+systemctl restart apache2 nginx
+echo "Web server configured. Add the deployment public key before enabling CI."</code></pre>
+      <h3>Step 3 — copy the setup file to the VM and run it once</h3>
+      <p>First push the branch later with the other files. To run setup now, use a temporary copy from the repository root (replace the values with the VM IP and your admin username; the key path is your own local admin private key):</p>
+      <pre><code>scp -i ~/.ssh/itg-asset-admin scripts/setup-webserver.sh azureuser@&lt;VM_PUBLIC_IP&gt;:/tmp/setup-webserver.sh
+ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
+  'sudo bash /tmp/setup-webserver.sh'</code></pre>
+      <p class="small">Run these from your workstation terminal. They use your admin private key locally; it is not copied to the VM. If SSH fails, check the exact username/IP and whether your current public IP is permitted by the NSG before retrying.</p>
+      <h3>Step 4 — create <code>scripts/deploy-release.sh</code></h3>
+      <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+: "${VM_HOST:?Set VM_HOST to the VM public IP or DNS name}"
+: "${VM_USER:?Set VM_USER to assetdeploy}"
+release_id="${GITHUB_SHA:-}"
+[[ "$VM_USER" == "assetdeploy" ]] || { echo "VM_USER must be assetdeploy." &gt;&amp;2; exit 2; }
+[[ "$release_id" =~ ^[0-9a-f]{40}$ ]] || { echo "GITHUB_SHA must be a full commit SHA." &gt;&amp;2; exit 2; }
+
+release_dir="/var/www/asset-portal/releases/$release_id"
+ssh -o BatchMode=yes "$VM_USER@$VM_HOST" "install -d -m 2755 '$release_dir'"
+rsync -rlptz --delete -e "ssh -o BatchMode=yes" app/ "$VM_USER@$VM_HOST:$release_dir/"
+ssh -o BatchMode=yes "$VM_USER@$VM_HOST" \
+  "sudo /usr/local/sbin/asset-portal-activate '$release_id'"
+curl --fail --retry 5 --retry-delay 3 --show-error "http://$VM_HOST/" &gt;/dev/null
+echo "Deployment and public HTTP health check succeeded for $release_id."</code></pre>
+      <p class="small">This script is run by GitHub Actions from the repository root after setting up the SSH key and host-key verification. GitHub sets <code>GITHUB_SHA</code> automatically. Release IDs are validated before they are used in the remote path or command.</p>
+      <h3>Step 5 — make Mano's deployment key and install its public half</h3>
+      <pre><code># On your workstation, create a second key pair just for CI deployment:
+ssh-keygen -t ed25519 -C "itg-asset-portal-deploy" -f ~/.ssh/itg-asset-portal-deploy
+
+# Copy the PUBLIC key to the VM through your already-authorized admin SSH access:
+cat ~/.ssh/itg-asset-portal-deploy.pub | \
+  ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
+  'sudo tee /home/assetdeploy/.ssh/authorized_keys &gt;/dev/null &amp;&amp; sudo chown assetdeploy:www-data /home/assetdeploy/.ssh/authorized_keys &amp;&amp; sudo chmod 0600 /home/assetdeploy/.ssh/authorized_keys'
+
+# Verify login with the deployment key:
+ssh -i ~/.ssh/itg-asset-portal-deploy assetdeploy@&lt;VM_PUBLIC_IP&gt; \
+  'id &amp;&amp; sudo -n /usr/local/sbin/asset-portal-rollback'</code></pre>
+      <p class="small">The last verification's rollback command will report that no previous release exists on a fresh VM; that expected message confirms the restricted sudo command was reached. Never run rollback during a live release just for testing. Keep both private keys local; only the deployment private key goes directly into GitHub's secret field.</p>
+      <h3>Step 6 — GitHub production Environment values</h3>
+      <ol>
+        <li>In the repository, open <strong>Settings → Environments → New environment</strong>, name it <code>production</code>, and set required reviewers. If you do not have admin permission, ask the repository owner to create it; do not send them a private key.</li>
+        <li>Add these as Environment secrets: <code>VM_HOST</code> = VM public IP/DNS, <code>VM_USER</code> = <code>assetdeploy</code>, <code>VM_SSH_KEY</code> = contents of <code>~/.ssh/itg-asset-portal-deploy</code>, and <code>VM_KNOWN_HOSTS</code> = verified host-key line.</li>
+        <li>Verify the server fingerprint using the already-authenticated admin connection, then compare the scanned public host key locally:</li>
+      </ol>
+      <pre><code>ssh -i ~/.ssh/itg-asset-admin azureuser@&lt;VM_PUBLIC_IP&gt; \
+  'sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
+ssh-keyscan -t ed25519 &lt;VM_PUBLIC_IP&gt; &gt; ~/.ssh/itg-asset-known-hosts
+ssh-keygen -lf ~/.ssh/itg-asset-known-hosts</code></pre>
+      <p class="small">The two SHA256 fingerprints must match. Only then paste the contents of <code>~/.ssh/itg-asset-known-hosts</code> into <code>VM_KNOWN_HOSTS</code>. Keep <code>VM_HOST</code> exactly the same host/IP form used in that file. Do not blindly trust an unverified <code>ssh-keyscan</code> result. Give Kamil the variable names only.</p>
+      <h3>Step 7 — make and push the PR</h3>
+      <pre><code>chmod +x scripts/setup-webserver.sh scripts/deploy-release.sh
+git add scripts/setup-webserver.sh scripts/deploy-release.sh
+git commit -m "Add repeatable VM setup and deployment scripts"
+git push -u origin feature/deployment-webserver</code></pre>
+      <p>In GitHub, manually open a PR from <code>feature/deployment-webserver</code> to <code>develop</code>. Wait for checks and review. The production scripts do not run automatically from this feature branch.</p>
       <h3>First-time VM setup</h3>
       <pre><code>sudo apt update
 sudo apt install -y apache2 nginx
@@ -770,7 +1145,7 @@ sudo a2enmod rewrite
 sudo systemctl enable --now apache2 nginx</code></pre>
             <p class="small">If the dedicated deploy user already exists, do not rerun <code>useradd</code>; verify its group and directory ownership instead. The setgid release directory keeps uploaded files group-readable by Apache. Configure a narrowly scoped sudoers entry for the validated activation helper only, then check it with <code>sudo visudo -cf /etc/sudoers.d/asset-portal-deploy</code>.</p>
             <pre><code># /etc/sudoers.d/asset-portal-deploy
-assetdeploy ALL=(root) NOPASSWD: /usr/local/sbin/asset-portal-activate</code></pre>
+assetdeploy ALL=(root) NOPASSWD: /usr/local/sbin/asset-portal-activate *, /usr/local/sbin/asset-portal-rollback</code></pre>
             <p class="small">The helper must strictly validate its single commit-SHA argument. Do not grant the deployment account unrestricted passwordless sudo.</p>
       <h3>Apache site: <code>/etc/apache2/ports.conf</code></h3>
       <pre><code># Remove/comment the default "Listen 80" line, then set:
@@ -792,9 +1167,10 @@ Listen 127.0.0.1:8080</code></pre>
 sudo a2ensite asset-portal
 sudo apachectl configtest
 sudo systemctl reload apache2</code></pre>
-      <h3>Nginx reverse proxy: <code>deployment/nginx/asset-portal.conf</code></h3>
+      <h3>Nginx reverse proxy configuration (written by <code>scripts/setup-webserver.sh</code>)</h3>
       <pre><code>server {
     listen 80;
+    listen [::]:80;
     server_name _;
 
     location / {
@@ -805,7 +1181,7 @@ sudo systemctl reload apache2</code></pre>
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }</code></pre>
-      <p>Install that file as <code>/etc/nginx/sites-available/asset-portal</code>, link it into <code>sites-enabled</code>, disable the default site, then validate and reload:</p>
+      <p>The setup script writes this configuration to <code>/etc/nginx/sites-available/asset-portal</code>, links it into <code>sites-enabled</code>, disables the default site, validates it, and reloads Nginx.</p>
       <pre><code>sudo ln -sfn /etc/nginx/sites-available/asset-portal /etc/nginx/sites-enabled/asset-portal
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
@@ -870,7 +1246,7 @@ fi</code></pre>
       <h3>Rollback procedure</h3>
       <ol>
         <li>Stop promoting changes. Record the failed deployment's commit SHA and workflow run.</li>
-        <li>Run the protected <code>rollback.yml</code> workflow or execute Mano's reviewed <code>deployment/rollback.sh</code>.</li>
+        <li>Run the protected <code>rollback.yml</code> workflow, which invokes the root-owned VM helper <code>/usr/local/sbin/asset-portal-rollback</code>.</li>
         <li>Switch the <code>current</code> symlink to the previous stable release; reload Apache and Nginx.</li>
         <li>Verify both services are active and the public site responds. Capture the rollback log and a working-page screenshot.</li>
         <li>Open a fix PR. Do not delete the failed release until the recovery has been verified and evidence captured.</li>
@@ -912,7 +1288,8 @@ jobs:
       <pre><code>#!/usr/bin/env bash
 set -euo pipefail
 
-root="/var/www/asset-portal"
+      [[ "$#" -eq 0 ]] || { echo "This command takes no arguments." &gt;&amp;2; exit 2; }
+      root="/var/www/asset-portal"
 [[ -L "$root/previous" ]] || { echo "No previous release found." &gt;&amp;2; exit 1; }
 old_current="$(readlink -f "$root/current")"
 previous="$(readlink -f "$root/previous")"
