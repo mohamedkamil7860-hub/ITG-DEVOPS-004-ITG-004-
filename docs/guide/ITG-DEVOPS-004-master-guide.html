@@ -165,6 +165,21 @@ git switch -c feature/asset-registration</code></pre>
 ├── README.md
 └── PROJECT.md</code></pre>
       <p class="small"><code>browser.spec.js</code> and <code>playwright.config.js</code> are additional files for a real browser-refresh persistence check (TC07). The root <code>package.json</code> is a small support file so Node can import the app's ES module in business tests. These additions support the required tree without changing the app/deployment folder structure. Never commit <code>node_modules/</code>, <code>terraform.tfvars</code>, Terraform state/plan files, deployment private keys, or credentials.</p>
+      <h3>File ownership map — who creates each file?</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Owner</th><th>Create these files</th><th>Collaborate with</th></tr></thead>
+          <tbody>
+            <tr><td>Ishwa (M1)</td><td><code>app/index.html</code>, <code>app/styles.css</code>, and the registration/search/dashboard/storage parts of <code>app/app.js</code></td><td>Ishwa is the primary owner of the shared app files. Nisha coordinates before changing <code>app.js</code>; Kamil agrees test selectors and function exports.</td></tr>
+            <tr><td>Nisha (M2)</td><td>Allocation, return, status and duplicate-prevention logic in the shared <code>app/app.js</code></td><td>Coordinate edits with Ishwa to avoid conflicting changes. Kamil tests the agreed functions.</td></tr>
+            <tr><td>Kamil (M3)</td><td><code>tests/package.json</code>, test files under <code>tests/</code>, root <code>package.json</code>, <code>.gitignore</code>, and all five files under <code>.github/workflows/</code> including <code>terraform.yml</code></td><td>Abinaya supplies/reviews Terraform CI requirements and Azure setting names. Mano supplies deployment secret names. Kamil never needs their secret values.</td></tr>
+            <tr><td>Abinaya (M4)</td><td><code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, <code>terraform.tfvars.example</code></td><td>Kamil owns <code>.github/workflows/terraform.yml</code>. Abinaya gives Kamil backend names, Azure tenant/subscription details and required permissions, then checks the Terraform workflow matches them.</td></tr>
+            <tr><td>Mano (M5)</td><td><code>scripts/setup-webserver.sh</code>, <code>scripts/deploy-release.sh</code></td><td>Abinaya supplies VM connection details; Kamil wires the workflow to Mano's GitHub Environment variable/secret names.</td></tr>
+            <tr><td>Team / Kamil coordinates</td><td><code>README.md</code>, <code>PROJECT.md</code></td><td>Each owner contributes their tested instructions and evidence; Kamil consolidates project-level documentation.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="notice warning"><strong>Important YAML ownership:</strong> Abinaya does <em>not</em> create <code>.github/workflows/terraform.yml</code>. Kamil creates that workflow. Abinaya creates the <code>terraform/*.tf</code> files and provides the Azure/backend details so Kamil can configure and validate the workflow. They review the Terraform workflow together.</div>
       <h3>Exact first-push order (repository already exists)</h3>
       <ol>
         <li><strong>Kamil publishes the shared integration branch first:</strong> create <code>develop</code> from current <code>main</code> and push it. This is branch setup, not an application feature push.</li>
@@ -566,9 +581,12 @@ jobs:
     <section id="abinaya">
       <h2>M4 · Abinaya — Terraform & Azure</h2>
       <p><strong>Your goal:</strong> create the Azure resources in <strong>Central India</strong>, review the plan, and share the VM address securely with Mano.</p>
+      <div class="notice warning"><strong>Different Azure accounts are okay; different targets are not:</strong> Abinaya and Mano may each use their own Azure login. The VM, remote Terraform state, and GitHub Actions identities must all have access to the same approved Azure tenant and subscription. Mano does not need an Azure login just to configure the VM over SSH. If he also needs Azure Portal/CLI access, the subscription owner invites/grants his own account the least-privilege role on the correct tenant/subscription or resource group. Never share accounts, passwords, or personal access tokens, and do not provision resources in a second subscription by accident.</div>
+      <h3>Phase 1 — create the Terraform code files (Abinaya owns these)</h3>
       <ol>
-        <li>Confirm the subscription, budget, VM size, naming prefix, and the team's public IP/CIDR for SSH access.</li>
-        <li>In VS Code, choose <strong>File → Open Folder</strong> and select the cloned repository. Open a terminal at its root, then switch to Abinaya's feature branch and create the Terraform folder/files:</li>
+        <li>Ask the project/subscription owner which Azure <strong>tenant ID</strong>, <strong>subscription ID</strong>, region, budget, and trusted SSH public IP/CIDR to use. Confirm the subscription has approval/quota for the VM. Do not guess or use a personal subscription.</li>
+        <li>Ask Mano for the VM admin <strong>public SSH key</strong> and the public IP/CIDR that needs SSH access. Accept only the public key (usually ends in the key comment, not a private-key block); Mano keeps the matching private key on his own workstation.</li>
+        <li>Sign in with your own Azure account. It needs permission to create the requested resources in that target subscription. In VS Code, open the cloned repository and create your feature branch:</li>
       </ol>
       <pre><code>git fetch origin
 git switch develop
@@ -576,14 +594,14 @@ git pull origin develop
 git switch -c feature/terraform-azure
 mkdir -p terraform</code></pre>
       <ol start="3">
-        <li>Create <code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, and <code>terraform.tfvars.example</code>. Paste the matching code below into each file.</li>
-        <li>Install Terraform and Azure CLI, authenticate, select the intended subscription, and make sure the allowed SSH CIDR is the current trusted public IP with <code>/32</code>.</li>
-        <li>Before a team CI run, arrange a secured Azure Blob backend with locking and OIDC identities; do not use ephemeral GitHub runner local state.</li>
-        <li>Run the local checks below, inspect the plan and cost, push the branch, then manually open a PR to <code>develop</code>. Never commit state files, credentials, or a private SSH key.</li>
-        <li>After a reviewed Terraform change reaches <code>main</code>, use the protected <code>terraform-apply</code> Environment approval. Immediately after apply, share VM IP, admin username, and allowed SSH CIDR with Mano.</li>
+        <li>Create only the six files Abinaya owns: <code>provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, <code>outputs.tf</code>, <code>backend.tf</code>, and <code>terraform.tfvars.example</code>. Paste the matching examples below. Do not create or edit <code>.github/workflows/terraform.yml</code>; that is Kamil's file.</li>
+        <li>Get the team's backend storage ready before using the shared CI pipeline. If you have permission, provision a private Azure Blob container in the same agreed target subscription using the approved process. If you do not have permission, ask the subscription owner/platform admin. Do not try to bootstrap this backend from the Terraform state that it will store.</li>
       </ol>
-      <pre><code># From the repository root, authenticate first:
+      <h3>Phase 2 — check code and hand off workflow requirements to Kamil</h3>
+      <p>These commands create a local plan only. The shared GitHub workflow owned by Kamil will run the approved plan/apply after merge; do not run a separate local <code>terraform apply</code> as well.</p>
+      <pre><code># From the repository root, sign in with your own account:
 az login
+az account show --query "{tenant:tenantId, subscription:id, name:name}" -o table
 az account set --subscription "&lt;YOUR-SUBSCRIPTION-ID&gt;"
 
 # Create your local private values file from the safe template.
@@ -592,8 +610,8 @@ cp terraform/terraform.tfvars.example terraform/terraform.tfvars
 
 cd terraform
 terraform fmt -recursive
-# Initialize the SAME remote state backend used by GitHub Actions.
-# Replace these placeholders with the approved backend values:
+# Initialize the agreed remote backend (use the exact same values Kamil
+# will configure as GitHub repository/environment variables).
 terraform init \
   -backend-config="resource_group_name=&lt;TFSTATE_RESOURCE_GROUP&gt;" \
   -backend-config="storage_account_name=&lt;TFSTATE_STORAGE_ACCOUNT&gt;" \
@@ -601,15 +619,36 @@ terraform init \
   -backend-config="key=itg-devops-004.tfstate" \
   -backend-config="use_azuread_auth=true"
 terraform validate
-terraform plan -var-file=terraform.tfvars
-# Only after plan review and approved change:
-terraform apply -var-file=terraform.tfvars</code></pre>
-      <pre><code># After apply succeeds, collect non-secret handoff values for Mano:
+terraform plan -var-file=terraform.tfvars</code></pre>
+      <p>Before you commit, send Kamil this <strong>non-secret configuration checklist</strong> using the team's approved channel:</p>
+      <ul>
+        <li>Target Azure tenant ID and subscription ID (IDs are not credentials).</li>
+        <li>Remote backend resource group, storage account, container and state key.</li>
+        <li>GitHub variables/secrets expected by Kamil's workflow, and which tenant/subscription the federated Azure identities must trust.</li>
+        <li>Required Azure permissions for the plan identity, apply identity and backend access. The subscription owner/platform admin configures identity federation and grants these permissions; do not send user passwords or client secrets.</li>
+      </ul>
+      <p class="small">Kamil then creates <code>.github/workflows/terraform.yml</code> using these values. Abinaya reviews the Terraform-specific commands, backend names, variable names and target subscription with Kamil. Abinaya owns the <code>.tf</code> files; Kamil owns the YAML workflow.</p>
+      <h3>Phase 3 — submit Terraform PR and coordinate the approved apply</h3>
+      <ol>
+        <li>Commit and push only your Terraform files, then manually open your PR to <code>develop</code>. Ask Kamil to review the workflow integration and ask another teammate to review the infrastructure diff.</li>
+        <li>After the changes reach <code>main</code>, Kamil's workflow runs its plan. The authorized infrastructure reviewer checks the plan, then approves the protected <code>terraform-apply</code> environment. The workflow applies the reviewed plan once.</li>
+        <li>After Actions reports apply success, Abinaya reads the printed Terraform outputs or queries the approved subscription, then sends Mano the VM public IP, admin username, and SSH-allowed CIDR through the agreed team channel. Never send a private key, state file, or Azure password.</li>
+      </ol>
+      <pre><code>cd ..
+git status
+git add terraform/
+git commit -m "Add Azure Terraform infrastructure"
+git push -u origin feature/terraform-azure
+# In GitHub, manually open a PR:
+# base = develop; compare = feature/terraform-azure</code></pre>
+      <pre><code># After Actions apply succeeds, Abinaya can verify/collect these outputs
+# from the same initialized backend and target subscription:
+cd terraform
 terraform output -raw vm_public_ip
 terraform output -raw vm_admin_username
-# Also tell Mano which trusted SSH CIDR was applied.
-# Share these connection details promptly in the agreed team channel.
-# Never send an SSH private key or Terraform state.</code></pre>
+terraform output -raw ssh_allowed_cidr
+# Give Mano the applied trusted SSH CIDR as well.
+# Do not run terraform apply locally when Actions owns the apply.</code></pre>
       <h3><code>terraform/provider.tf</code></h3>
       <pre><code>terraform {
   required_version = "&gt;= 1.6.0"
@@ -775,6 +814,10 @@ output "vm_public_ip" {
 
 output "vm_admin_username" {
   value = var.admin_username
+}
+
+output "ssh_allowed_cidr" {
+  value = var.ssh_allowed_cidr
 }</code></pre>
       <h3><code>terraform/terraform.tfvars.example</code></h3>
       <pre><code>subscription_id = "00000000-0000-0000-0000-000000000000"
@@ -792,6 +835,15 @@ ssh_allowed_cidr = "203.0.113.10/32"</code></pre>
       <p class="small">This is a demo starting point. Azure quotas, VM availability, pricing, and AzureRM provider behavior depend on the subscription. Inspect the plan before apply.</p>
       <h3>Remote Terraform state (set up before using Actions)</h3>
       <p>GitHub-hosted runners are temporary. Local Terraform state on a runner disappears after a job and cannot safely coordinate plan/apply. Before enabling the CI plan/apply jobs, Abinaya must bootstrap a private Azure Storage Account and Blob container for Terraform state, enable storage versioning/soft delete, restrict access to the team/workflow identities, and configure locking. Do not put this state account inside the same Terraform stack whose state it stores.</p>
+      <p>Use this responsibility split to prepare the workflow without confusing Azure logins:</p>
+      <ol>
+        <li><strong>Abinaya:</strong> confirm the intended tenant/subscription and backend names; document the Azure resource permissions needed for plan/apply and blob-state access.</li>
+        <li><strong>Azure subscription owner/platform admin:</strong> create/configure the GitHub OIDC plan/apply identities in the target tenant, grant least-privilege roles in the target subscription/backend, and set their GitHub Environment secret values. Do not use a teammate's personal Azure credentials in Actions.</li>
+        <li><strong>Kamil:</strong> create <code>terraform.yml</code> referencing the documented GitHub variable/secret names and configure the workflow jobs. Share names, not values, with the team.</li>
+        <li><strong>Abinaya + Kamil:</strong> review the plan/apply job targets and ensure both authenticate to the same intended tenant/subscription/backend. Test the workflow after the admin has configured OIDC.</li>
+      </ol>
+      <p class="small">The current example expects these GitHub Environment secrets: <code>AZURE_SUBSCRIPTION_ID</code>, <code>AZURE_TENANT_ID</code>, <code>AZURE_PLAN_CLIENT_ID</code>, and <code>AZURE_APPLY_CLIENT_ID</code>. It expects these Environment variables: <code>VM_SSH_PUBLIC_KEY</code>, <code>SSH_ALLOWED_CIDR</code>, <code>TFSTATE_RESOURCE_GROUP</code>, <code>TFSTATE_STORAGE_ACCOUNT</code>, <code>TFSTATE_CONTAINER</code>, and <code>TFSTATE_KEY</code>. The public SSH key and IDs are configuration, not passwords; all are separate from Abinaya's and Mano's personal logins. Put actual credentials only in the protected GitHub Environment secret fields; never commit them or paste them in chat.</p>
+      <p class="small">Because the workflow uses two protected Environments, configure the required values in the Environment where the job runs: <code>terraform-plan</code> for plan-job values and <code>terraform-apply</code> for apply-job values. The identity IDs and permissions differ between plan and apply; tenant/subscription and backend names must point to the same approved target. The Azure admin should configure federation to trust this repository/workflow and the intended branch/environment before a run.</p>
       <pre><code># terraform/backend.tf
 terraform {
   backend "azurerm" {}
@@ -800,7 +852,7 @@ terraform {
 # Create the backend storage/container separately, then store only its
 # non-secret names in the protected GitHub Environment variables.
 # Never commit state or an access key.</code></pre>
-      <h3><code>.gitignore</code> entries</h3>
+      <h3>Terraform ignore rules for Kamil's root <code>.gitignore</code></h3>
       <pre><code>.terraform/
 *.tfstate
 *.tfstate.*
@@ -812,8 +864,9 @@ terraform/terraform.tfvars.*
 !terraform/terraform.tfvars.example
 node_modules/
 playwright-report/</code></pre>
-      <p>Save those entries in <code>.gitignore</code> at the repository root. Then stage the template explicitly along with the Terraform source.</p>
-      <h3><code>.github/workflows/terraform.yml</code> plan checks</h3>
+      <p>Kamil owns and saves these root ignore rules. Abinaya checks that <code>terraform.tfvars</code>, Terraform state and plans are excluded, then stages only the safe <code>terraform.tfvars.example</code> template with her Terraform source.</p>
+      <h3>Kamil's workflow file — <code>.github/workflows/terraform.yml</code> (Abinaya reviews it)</h3>
+      <p class="small"><strong>Do not create this YAML in Abinaya's feature branch.</strong> Kamil creates and commits it under <code>feature/testing-cicd</code>. Abinaya supplies the target tenant/subscription, backend names, input names and required Azure permissions, then reviews this example with Kamil. The Azure subscription owner/platform admin configures the OIDC identities and grants their access; GitHub Actions uses those non-human identities, not Abinaya's or Mano's personal login.</p>
       <pre><code>name: Terraform validation and plan
 on:
   pull_request:
@@ -851,7 +904,7 @@ jobs:
         working-directory: terraform
     env:
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      TF_VAR_ssh_public_key: ${{ secrets.VM_SSH_PUBLIC_KEY }}
+      TF_VAR_ssh_public_key: ${{ vars.VM_SSH_PUBLIC_KEY }}
       TF_VAR_ssh_allowed_cidr: ${{ vars.SSH_ALLOWED_CIDR }}
       ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
@@ -894,7 +947,7 @@ jobs:
         working-directory: terraform
     env:
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      TF_VAR_ssh_public_key: ${{ secrets.VM_SSH_PUBLIC_KEY }}
+      TF_VAR_ssh_public_key: ${{ vars.VM_SSH_PUBLIC_KEY }}
       TF_VAR_ssh_allowed_cidr: ${{ vars.SSH_ALLOWED_CIDR }}
       ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ secrets.AZURE_APPLY_CLIENT_ID }}
@@ -920,7 +973,12 @@ jobs:
             -backend-config="key=${{ vars.TFSTATE_KEY }}" \
             -backend-config="use_oidc=true" \
             -backend-config="use_azuread_auth=true"
-      - run: terraform apply -auto-approve tfplan</code></pre>
+      - run: terraform apply -auto-approve tfplan
+      - name: Print non-secret VM handoff values
+        run: |
+          terraform output -raw vm_public_ip
+          terraform output -raw vm_admin_username
+          terraform output -raw ssh_allowed_cidr</code></pre>
       <p class="small">This deliberately runs only unauthenticated fmt/init/validate on PRs. The authenticated plan runs after a reviewed Terraform change reaches <code>main</code> and uses a dedicated <code>terraform-plan</code> GitHub Environment with a least-privilege Azure plan identity via OIDC (plus the backend permissions needed to read state/manage its lock). Configure its federated credential to trust only this repository and the intended branch/environment. It publishes the exact binary plan reviewed in the Actions log; treat that short-lived artifact as sensitive because plans can contain values, restrict access, and do not download/share it casually. The apply job uses a separate write-enabled identity and is held at the <code>terraform-apply</code> Environment approval gate; require an authorized infrastructure operator to approve after reviewing the plan-job log. It applies the same plan artifact rather than silently recalculating a different plan. Configure the remote backend before running either job; both jobs must initialize the exact same backend/key. Never commit <code>.tfstate</code>. Check GitHub plan support for required Environment reviewers.</p>
       <h3>GitHub checks and PR rules: exact operation order</h3>
       <ol>
@@ -938,6 +996,7 @@ jobs:
     <section id="mano">
       <h2>M5 · Mano — VM, Apache/Nginx, deployment & rollback</h2>
       <p><strong>Your goal:</strong> configure the VM once, then make every app release repeatable and recoverable.</p>
+      <div class="notice warning"><strong>Your Azure login can be different:</strong> Mano does not need to use Abinaya's Azure account. For the documented VM setup and deployment tasks, Mano connects with SSH using the key pair he owns. If he needs to use Azure Portal/CLI too, the subscription owner must grant his own account access to the same approved tenant/subscription or VM resource group. GitHub Actions uses its separately configured OIDC identities; it never signs in as either teammate.</div>
       <ol>
         <li>Before Azure is created, generate your own admin SSH key pair locally with <code>ssh-keygen -t ed25519 -C "mano-vm-admin" -f ~/.ssh/itg-asset-admin</code>. Send Abinaya only <code>~/.ssh/itg-asset-admin.pub</code> for Terraform's <code>ssh_public_key</code>. Keep <code>~/.ssh/itg-asset-admin</code> private and local; do not send it to the team.</li>
         <li>After Abinaya's approved apply, get the VM IP, username, and applied SSH CIDR in the agreed team channel. Open this cloned repository in VS Code; use the commands below to create <code>feature/deployment-webserver</code> from <code>develop</code>.</li>
