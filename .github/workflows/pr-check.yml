@@ -20,4 +20,3 @@ jobs:
           else
             git diff --check "$GITHUB_SHA^" "$GITHUB_SHA"
           fi
- 
