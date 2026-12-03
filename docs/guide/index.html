@@ -12,6 +12,7 @@
     <a class="brand" href="index.html">ITG-DEVOPS-004 <span>Delivery Guide</span></a>
     <nav aria-label="Main navigation">
       <a aria-current="page" href="index.html">Overview</a>
+      <a href="ITG-DEVOPS-004-master-guide.html">Master guide</a>
       <a href="workflow.html">Workflow</a>
       <a href="members.html">Team guide</a>
       <a href="implementation.html">Implementation</a>
@@ -22,7 +23,7 @@
       <p class="eyebrow">IT Asset Tracking and Allocation Portal</p>
       <h1>From feature branch to a safe release</h1>
       <p class="lead">A practical, presentation-ready guide for Ishwa, Nisha, Kamil, Abinaya, and Mano. Application and infrastructure work can happen in parallel; production release happens through reviewed, tested changes on <code>main</code>.</p>
-      <div class="actions"><a class="button" href="workflow.html">View end-to-end workflow</a><a class="button button-secondary" href="members.html">See each member’s steps</a></div>
+      <div class="actions"><a class="button" href="ITG-DEVOPS-004-master-guide.html">Open the single master guide</a><a class="button button-secondary" href="workflow.html">View end-to-end workflow</a></div>
     </section>
 
     <section class="notice"><strong>Repository:</strong> <a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-">mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-</a><br><strong>Branch model:</strong> short-lived feature branches → <code>develop</code> → <code>main</code>.</section>
@@ -47,9 +48,10 @@
       </tbody></table></div>
     </section>
 
-    <section class="notice warning"><strong>Important:</strong> The workflow examples assume a Node.js app at the repository root with <code>npm ci</code> and <code>npm test</code>. Ishwa and Nisha must confirm the actual runtime, app directory, test command, start command, and health endpoint with Kamil and Mano before CI/deployment is treated as ready. Terraform needs valid Azure credentials, reviewed plans, protected state, and a cost check before apply.</section>
+    <section class="notice warning"><strong>Important:</strong> The portal is a static HTML/CSS/JavaScript app in <code>app/</code>; Node.js is used only for automated tests. The team must confirm the real test scripts, browser-test setup, deployment path, and health-check URL before enabling production automation. Terraform needs valid Azure credentials, remote protected state, reviewed plans, and a cost check before apply.</section>
 
     <section class="link-grid">
+      <a class="link-card" href="ITG-DEVOPS-004-master-guide.html"><strong>00 · Single master guide</strong><span>Implementation runbook, team roles, client demo walkthrough, release workflow, and rollback in one self-contained HTML page.</span></a>
       <a class="link-card" href="workflow.html"><strong>01 · Workflow</strong><span>Understand what runs on pushes, PRs, and merges.</span></a>
       <a class="link-card" href="members.html"><strong>02 · Member steps</strong><span>Follow the assigned checklist for each of the five members.</span></a>
       <a class="link-card" href="implementation.html"><strong>03 · Code examples</strong><span>Starter GitHub Actions, Terraform, Nginx, and deployment guidance for M3–M5.</span></a>

@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Single client-ready implementation and presentation guide for the ITG-DEVOPS-004 IT asset portal.">
+  <meta name="theme-color" content="#102a43">
+  <title>ITG-DEVOPS-004 | Master Implementation &amp; Client Demo Guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #526078;
+      --line: #d7dfeb;
+      --paper: #fff;
+      --canvas: #f3f6fb;
+      --blue: #175cd3;
+      --blue-pale: #eaf2ff;
+      --green-pale: #eaf8ef;
+      --amber-pale: #fff6df;
+      --code: #111827;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    header {
+      padding: 48px max(24px, calc((100% - 1120px) / 2));
+      background: linear-gradient(125deg, #102c59, #175cd3);
+      color: #fff;
+    }
+    header h1 { max-width: 900px; margin: 8px 0 12px; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.1; }
+    header p { max-width: 850px; margin: 8px 0; color: #e6efff; }
+    header a { color: #fff; }
+    .eyebrow { font-size: .82rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px max(16px, calc((100% - 1120px) / 2));
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+    }
+    nav a { flex: 0 0 auto; padding: 7px 10px; border-radius: 7px; color: #174b9b; font-size: .9rem; font-weight: 650; text-decoration: none; }
+    nav a:hover { background: var(--blue-pale); }
+    main { max-width: 1120px; margin: 28px auto 64px; padding: 0 20px; }
+    section, .card {
+      margin: 20px 0;
+      padding: 24px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 5px 16px #13294b0a;
+    }
+    h2 { margin: 0 0 12px; font-size: 1.65rem; }
+    h3 { margin: 24px 0 8px; font-size: 1.18rem; }
+    p { margin: 8px 0 14px; }
+    .lead { color: var(--muted); font-size: 1.08rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .card { margin: 0; padding: 18px; box-shadow: none; }
+    .card h3 { margin-top: 0; }
+    .tag { display: inline-block; margin-bottom: 8px; padding: 3px 9px; border-radius: 999px; background: var(--blue-pale); color: #174b9b; font-size: .78rem; font-weight: 750; }
+    .notice { padding: 14px 16px; border-left: 4px solid var(--blue); border-radius: 5px; background: var(--blue-pale); }
+    .warning { border-left-color: #bf7a00; background: var(--amber-pale); }
+    .success { border-left-color: #198754; background: var(--green-pale); }
+    code { padding: .12em .35em; border-radius: 4px; background: #eef2f8; font: .9em ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    pre { overflow-x: auto; margin: 12px 0 18px; padding: 17px; border-radius: 9px; background: var(--code); color: #e5e7eb; font: .87rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    pre code { padding: 0; background: none; color: inherit; overflow-wrap: normal; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { background: #f4f7fc; }
+    ol, ul { padding-left: 24px; }
+    li { margin: 6px 0; }
+    .checklist li { list-style: "☐  "; padding-left: 5px; }
+    .small { color: var(--muted); font-size: .91rem; }
+    .step { display: inline-grid; width: 28px; height: 28px; margin-right: 7px; place-items: center; border-radius: 50%; background: var(--blue); color: #fff; font-size: .9rem; font-weight: 800; vertical-align: 2px; }
+    footer { padding: 24px; color: var(--muted); text-align: center; }
+    @media print {
+      body { background: #fff; font-size: 11pt; }
+      nav { position: static; flex-wrap: wrap; }
+      header { padding: 24px; print-color-adjust: exact; }
+      main { max-width: none; margin: 0; padding: 0; }
+      section, .card { break-inside: avoid; box-shadow: none; }
+      pre { white-space: pre-wrap; print-color-adjust: exact; }
+      a { color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">ITG-DEVOPS-004 · ITG-004</div>
+    <h1>IT Asset Portal<br>Master Implementation &amp; Client Demo Guide</h1>
+    <p>One end-to-end guide for Ishwa, Nisha, Kamil, Abinaya, and Mano — implementation steps, production-minded delivery workflow, client presentation, Azure deployment, releases, and rollback.</p>
+    <p><strong>Repository:</strong> <a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-">mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-</a></p>
+    <p><strong>Target Azure region:</strong> Central India · <strong>Infrastructure:</strong> Terraform · <strong>CI/CD:</strong> GitHub Actions</p>
+  </header>
+  <nav aria-label="Runbook contents">
+    <a href="#start">Start here</a><a href="#workflow">Team workflow</a><a href="#ishwa">M1 Ishwa</a>
+    <a href="#nisha">M2 Nisha</a><a href="#kamil">M3 Kamil</a><a href="#abinaya">M4 Abinaya</a>
+    <a href="#mano">M5 Mano</a><a href="#release">Release & rollback</a><a href="#client-demo">Client demo</a><a href="#client-qa">Client Q&amp;A</a>
+  </nav>
+  <main>
+    <section id="start">
+      <h2>Start here: everyone clones the same repository</h2>
+      <p>Install Git first. Open Terminal, PowerShell, or the VS Code terminal. Clone once, then use a separate branch for each task. Do not edit or push directly to <code>main</code>.</p>
+      <pre><code>git clone https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-.git
+cd ITG-DEVOPS-004-ITG-004-
+git remote -v
+git branch -a</code></pre>
+      <p>If <code>develop</code> does not exist yet, Kamil creates and publishes it:</p>
+      <pre><code>git switch main
+git pull origin main
+git switch -c develop
+git push -u origin develop</code></pre>
+      <p>Everyone else updates local refs and starts a task branch from <code>develop</code>:</p>
+      <pre><code>git fetch origin
+git switch develop
+git pull origin develop
+git switch -c feature/asset-registration</code></pre>
+      <div class="notice warning"><strong>Branch rule:</strong> Ishwa and Nisha use different feature branches. Kamil coordinates CI changes; Abinaya owns <code>terraform/</code>; Mano owns <code>deployment/</code>. If two people need the same file, agree who edits it first and merge that PR before the second change.</div>
+      <h3>One-time team agreement</h3>
+      <ol>
+        <li>Use the project folders exactly as in the master spec: <code>app/</code>, <code>tests/</code>, <code>terraform/</code>, <code>deployment/</code>, and <code>.github/workflows/</code>.</li>
+        <li>The app is a static HTML/CSS/JavaScript site. Nginx accepts public traffic; Apache serves the static site on localhost.</li>
+        <li>Browser <code>localStorage</code> is the data store for this class project. It persists in one browser profile, not between different users' devices.</li>
+        <li>Before merging a feature, pull the latest <code>develop</code>, run the checks, open a PR into <code>develop</code>, and wait for review and green checks.</li>
+      </ol>
+    </section>
+
+    <section id="workflow">
+      <h2>How the team work moves</h2>
+      <pre><code>Clone → feature branch → commit/push → PR to develop → review + tests → merge
+                                                        ↓
+                                                PR develop to main
+                                                        ↓
+                                       required tests pass? ── No → stop
+                                                        ↓ Yes
+                                      deploy → health check → release tag
+                                                        ↓ failure
+                                           restore previous release</code></pre>
+      <div class="grid">
+        <article class="card"><span class="tag">M1 · Ishwa</span><h3>Application registration & search</h3><p>Asset form, validation, IDs, categories, listing, dashboard, persistence.</p></article>
+        <article class="card"><span class="tag">M2 · Nisha</span><h3>Allocation & lifecycle</h3><p>Employee mapping, allocation, return, status changes, duplicate prevention.</p></article>
+        <article class="card"><span class="tag">M3 · Kamil</span><h3>GitHub & quality gates</h3><p>Branches, PR validation, test workflow, review coordination, release gates.</p></article>
+        <article class="card"><span class="tag">M4 · Abinaya</span><h3>Azure infrastructure</h3><p>Terraform for Central India: network, security group, public IP, NIC, Linux VM.</p></article>
+        <article class="card"><span class="tag">M5 · Mano</span><h3>Server & release operations</h3><p>Apache, Nginx, deployment, health checks, version releases, rollback.</p></article>
+      </div>
+      <h3>Commands every contributor repeats</h3>
+      <pre><code># Before starting a new task
+git switch develop
+git pull origin develop
+git switch -c feature/short-task-name
+
+# After editing and testing
+git status
+git add .
+git commit -m "Add short description of change"
+git push -u origin feature/short-task-name
+
+# Open a Pull Request on GitHub:
+# base = develop, compare = your feature branch
+# After merge, remove the old branch and start fresh from develop</code></pre>
+      <p class="small">If your branch already exists, use <code>git switch feature/short-task-name</code> and <code>git pull</code>; do not create it again. Keep each PR focused on one task.</p>
+    </section>
+
+    <section id="ishwa">
+      <h2>M1 · Ishwa — registration, search & dashboard</h2>
+      <p><strong>Your goal:</strong> deliver a usable asset catalog. Coordinate the shared data shape with Nisha before either person builds on it.</p>
+      <ol>
+        <li>Start a branch: <code>feature/asset-registration</code>.</li>
+        <li>Create <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>. Put form labels and accessible controls in HTML, visual styling in CSS, and application behavior in JavaScript. Load the script with <code>&lt;script type="module" src="app.js"&gt;&lt;/script&gt;</code> so Node tests can import pure business functions.</li>
+        <li>Build registration fields: Asset ID, type (Laptop/Desktop/Monitor/Other), manufacturer, model, and purchase date. Validate required fields and reject duplicate Asset IDs.</li>
+        <li>Generate or validate a unique ID before saving. Show a clear success or validation message; never silently discard an asset.</li>
+        <li>Add search by ID, type, manufacturer, model, status, and employee where available. Make filtering case-insensitive.</li>
+        <li>Render the asset list and dashboard counts: total, available, allocated, under maintenance, and retired.</li>
+        <li>Save after every successful change and load saved data on page startup. Test a browser refresh before requesting review.</li>
+        <li>Commit, push, and open a PR into <code>develop</code>. Ask Nisha to review the shared asset fields and Kamil to confirm the test command.</li>
+      </ol>
+      <h3>Persistence pattern for <code>app/app.js</code></h3>
+      <pre><code>const STORAGE_KEY = "itg-assets-v1";
+
+function loadAssets() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return saved ? JSON.parse(saved) : [];
+}
+
+function saveAssets(assets) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(assets));
+}
+
+let assets = loadAssets();
+// After a validated registration, update the list then call saveAssets(assets).
+// Render the list/dashboard from this same in-memory list.</code></pre>
+      <p class="small">In production, surface a visible error if storage is unavailable or corrupt; the example logs the issue so it is not silently hidden. Do not overwrite or reset saved records during page load.</p>
+      <p class="small">Node's built-in test runner can cover storage helper logic with a stub, but it does not create a real browser refresh. For TC07, use a browser end-to-end check (for example Playwright): add an asset, reload the page, and assert the asset remains visible. Report that this is per-browser-profile persistence.</p>
+      <h3>Ready-for-review checklist</h3>
+      <ul class="checklist"><li>Empty form does not create an asset.</li><li>Duplicate ID is rejected.</li><li>Valid asset appears in the list and dashboard.</li><li>Search finds matching assets and shows a useful empty result.</li><li>Refresh keeps registered assets.</li><li>Mobile layout is readable; labels are connected to inputs.</li></ul>
+    </section>
+
+    <section id="nisha">
+      <h2>M2 · Nisha — allocation, return & status rules</h2>
+      <p><strong>Your goal:</strong> enforce the one-asset/one-active-allocation rule in the application logic, not only by hiding a button.</p>
+      <ol>
+        <li>Start a branch: <code>feature/asset-allocation</code>. Pull the latest <code>develop</code> before starting.</li>
+        <li>Agree with Ishwa on one asset object shape. Use <code>id</code> as the Asset ID property and one status vocabulary: <code>Available</code>, <code>Allocated</code>, <code>Under Maintenance</code>, <code>Retired</code>.</li>
+        <li>Add allocation fields Employee ID and Employee Name. Require both before saving.</li>
+        <li>Before allocation, find the asset by ID and verify its status is <code>Available</code> and it has no active allocation. If either check fails, reject the action and show why.</li>
+        <li>On successful allocation, record the employee and mark the asset <code>Allocated</code>. Persist immediately.</li>
+        <li>On return, require the asset to have an active allocation, clear the active employee mapping, mark it <code>Available</code>, and persist.</li>
+        <li>Allow a status change only when it does not contradict an active allocation. For example, reject retiring an asset while it is allocated until it is returned.</li>
+        <li>Add positive and negative tests with Kamil, then commit, push, and open a PR into <code>develop</code>.</li>
+      </ol>
+      <h3>Core duplicate-prevention logic</h3>
+      <pre><code>export function allocateAsset(assets, assetId, employeeId, employeeName) {
+  const asset = assets.find(item =&gt; item.id === assetId);
+  if (!asset) throw new Error("Asset not found.");
+  if (!employeeId.trim() || !employeeName.trim()) {
+    throw new Error("Employee ID and employee name are required.");
+  }
+  if (asset.status !== "Available" || asset.activeAllocation) {
+    throw new Error("Asset is not available for allocation.");
+  }
+
+  asset.activeAllocation = {
+    employeeId: employeeId.trim(),
+    employeeName: employeeName.trim(),
+    allocatedAt: new Date().toISOString()
+  };
+  asset.status = "Allocated";
+  return assets;
+}</code></pre>
+      <div class="notice warning"><strong>Browser-only limitation:</strong> <code>localStorage</code> cannot provide a reliable shared lock between different browsers/devices. This project prevents a second active allocation within the app's saved data in one browser. True multi-user allocation enforcement requires a server-side database/API.</div>
+      <h3>Minimum business-rule tests</h3>
+      <ul class="checklist"><li>Available asset can be allocated to a named employee.</li><li>Allocated asset cannot be allocated again.</li><li>Missing employee ID or name blocks allocation.</li><li>Unknown Asset ID is reported.</li><li>Return clears the active allocation and sets Available.</li><li>Returning an asset with no active allocation is rejected.</li><li>Invalid status transitions are blocked.</li></ul>
+    </section>
+
+    <section id="kamil">
+      <h2>M3 · Kamil — GitHub, tests, PRs & Actions</h2>
+      <p><strong>Your goal:</strong> make every change verifiable and ensure a failing test can never reach deployment.</p>
+      <ol>
+        <li>Clone the repository and create/publish <code>develop</code> if missing (commands in Start Here).</li>
+        <li>Agree with Ishwa and Nisha on the test interface and command before writing workflows. Keep test files in <code>tests/</code> as required.</li>
+        <li>Add a root <code>package.json</code> containing <code>{"private":true,"type":"module"}</code> so Node treats <code>app/app.js</code> as an ES module when tests import it. Create <code>tests/package.json</code>; Node's built-in test runner is enough for pure business-logic tests:</li>
+      </ol>
+      <pre><code>{
+  "private": true,
+  "type": "module"
+}</code></pre>
+      <pre><code>{
+  "name": "itg-asset-portal-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test script.test.js &amp;&amp; playwright test browser.spec.js"
+  }
+}</code></pre>
+      <p class="small">Install the browser test runner with <code>npm install --save-dev @playwright/test</code> from <code>tests/</code>, commit the generated <code>package-lock.json</code>, and add <code>tests/browser.spec.js</code> plus Playwright's web-server configuration. The browser test must open the real app, create an asset, reload, and confirm the asset remains.</p>
+      <h3><code>tests/playwright.config.js</code> for the static app</h3>
+      <pre><code>import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: ".",
+  testMatch: "browser.spec.js",
+  use: {
+    baseURL: "http://127.0.0.1:4173",
+    browserName: "chromium"
+  },
+  webServer: {
+    command: "python3 -m http.server 4173 --directory ../app",
+    url: "http://127.0.0.1:4173",
+    reuseExistingServer: !process.env.CI
+  }
+});</code></pre>
+      <h3><code>tests/browser.spec.js</code> persistence check (agree these test IDs with Ishwa)</h3>
+      <pre><code>import { test, expect } from "@playwright/test";
+
+test("registered asset remains after browser refresh", async ({ page }) =&gt; {
+  await page.goto("/");
+  await page.getByTestId("asset-type").selectOption("Laptop");
+  await page.getByTestId("asset-manufacturer").fill("Demo Manufacturer");
+  await page.getByTestId("asset-model").fill("Demo Model");
+  await page.getByTestId("asset-purchase-date").fill("2026-01-15");
+  await page.getByTestId("register-asset").click();
+
+  const generatedId = await page.getByTestId("asset-id-display").textContent();
+  expect(generatedId).toBeTruthy();
+  await expect(page.getByTestId(`asset-row-${generatedId}`)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByTestId(`asset-row-${generatedId}`)).toBeVisible();
+});</code></pre>
+      <p class="small">These selectors are an agreed UI contract, not facts about the current app until Ishwa implements them. Keep generated IDs safe for use in test IDs (or use a stable asset row selector and locate it by text). The test intentionally uses a disposable browser context so demo records do not leak into a presenter's normal browser.</p>
+      <ol start="4">
+        <li>Create <code>tests/script.test.js</code> and include TC01–TC06: registration, search, allocation, return, status update, and duplicate prevention. Tests must call real application business logic and fail on incorrect behavior. Add a real browser end-to-end test for TC07 persistence across refresh; a Node-only unit test is not evidence of a browser refresh.</li>
+        <li>Add <code>.github/workflows/pr-check.yml</code> for push and PR validation. Add <code>.github/workflows/test.yml</code> for PRs targeting <code>develop</code> and <code>main</code>.</li>
+        <li>Confirm that the test workflow succeeds on a clean checkout before requiring its check in branch rules.</li>
+        <li>In GitHub → Settings → Rules/Branches, protect <code>main</code> and <code>develop</code>: require a PR, at least one approval, and passing status checks; block force-pushes and deletion.</li>
+        <li>Review PRs for scope, tests, secrets, and workflow status. Do not approve your own PR.</li>
+      </ol>
+      <h3>Example real test for duplicate allocation</h3>
+      <pre><code>import { test } from "node:test";
+import assert from "node:assert/strict";
+import { allocateAsset } from "../app/app.js";
+
+test("blocks a second active allocation", () =&gt; {
+  const assets = [{
+    id: "LAP-001",
+    status: "Available",
+    activeAllocation: null
+  }];
+  allocateAsset(assets, "LAP-001", "E-100", "Asha");
+  assert.equal(assets[0].status, "Allocated");
+  assert.throws(
+    () =&gt; allocateAsset(assets, "LAP-001", "E-200", "Ravi"),
+    /not available/
+  );
+});</code></pre>
+      <p class="small">Keep browser startup behind a <code>typeof document !== "undefined"</code> check so importing <code>app.js</code> in Node does not try to access the DOM. Add the other six test cases using the same real application functions.</p>
+      <h3><code>.github/workflows/pr-check.yml</code></h3>
+      <pre><code>name: PR validation
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required project files
+        run: |
+          test -f app/index.html
+          test -f app/styles.css
+          test -f app/app.js
+          test -f tests/package.json
+          test -f tests/script.test.js
+          test -d terraform
+          test -d deployment</code></pre>
+      <p class="small">Add the required-file step only after the team has created these files/directories; otherwise the initial setup PR will fail by design.</p>
+      <h3><code>.github/workflows/test.yml</code></h3>
+      <pre><code>name: Automated tests
+on:
+        push:
+          branches: ["**"]
+        pull_request:
+          branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Install test dependencies
+        run: npm ci
+        working-directory: tests
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+        working-directory: tests
+      - name: Run test suite
+        run: npm test
+        working-directory: tests</code></pre>
+      <h3><code>.github/workflows/deploy.yml</code> must gate deployment</h3>
+      <pre><code>on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Install test dependencies
+        run: npm ci
+        working-directory: tests
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+        working-directory: tests
+      - name: Run test suite
+        run: npm test
+        working-directory: tests
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" &gt; ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" &gt; ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Deploy release
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          RELEASE_ROOT: /var/www/asset-portal/releases
+        run: |
+          RELEASE_ID="$GITHUB_SHA"
+          ssh "$VM_USER@$VM_HOST" \
+            "install -d -m 755 '$RELEASE_ROOT/$RELEASE_ID'"
+          rsync -az --delete app/ "$VM_USER@$VM_HOST:$RELEASE_ROOT/$RELEASE_ID/"
+          ssh "$VM_USER@$VM_HOST" \
+            "sudo /usr/local/sbin/asset-portal-activate '$RELEASE_ID'"
+      - name: Public health check
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: curl --fail --retry 5 --retry-delay 3 "http://$VM_HOST/"</code></pre>
+      <p class="small"><strong>Ownership split:</strong> Mano (M5) owns the VM deployment account and SSH access, creates the dedicated deployment key pair, installs only its public key on the VM, verifies the VM host key, and creates/configures the protected GitHub <code>production</code> Environment and its values himself (if he has repository admin access). He stores the private key directly as the <code>VM_SSH_KEY</code> Environment secret; it is never sent to Kamil or committed. Abinaya (M4) shares the Terraform apply outputs with Mano as soon as the VM is ready: public IP/hostname, provisioned admin username, and allowed SSH source CIDR. Mano uses the provisioned admin account only for initial setup, creates a restricted <code>assetdeploy</code> account, and sets <code>VM_USER=assetdeploy</code> for CI deployment. For this team exercise, share non-secret connection details directly in the agreed team channel; in a more automated setup, publish outputs to an approved shared configuration store. Kamil (M3) owns and reviews Actions YAML and needs only the Environment/secret names, not secret values. Store the verified host key as <code>VM_KNOWN_HOSTS</code>; do not use unchecked <code>ssh-keyscan</code> at deploy time. Mano configures <code>asset-portal-activate</code> on the VM to switch releases, reload services, and fail if its local health check fails. The deploy job must retain <code>needs: test</code>.</p>
+      <h3>Optional failure demonstration (do this on a feature branch)</h3>
+      <ol><li>Use an isolated demo branch/environment, never the only live client environment.</li><li>Add a temporary incorrect expected value; open a PR and capture the failed test check blocking merge.</li><li>To show the deployment job being skipped by <code>needs: test</code>, run a non-production workflow/environment with the same test→deploy dependency chain. A failed PR test alone does not demonstrate a skipped production deploy because the production deploy is triggered only by a push to <code>main</code>.</li><li>Revert the temporary test and confirm checks pass before closing the rehearsal.</li></ol>
+    </section>
+
+    <section id="abinaya">
+      <h2>M4 · Abinaya — Terraform & Azure</h2>
+      <p><strong>Your goal:</strong> create the Azure resources in <strong>Central India</strong>, review the plan, and share the VM address securely with Mano.</p>
+      <ol>
+        <li>Confirm the subscription, budget, VM size, naming prefix, and the team's public IP/CIDR for SSH access.</li>
+        <li>Create <code>terraform/provider.tf</code>, <code>variables.tf</code>, <code>main.tf</code>, and <code>outputs.tf</code> at the repository root.</li>
+        <li>Use Azure CLI authentication locally: <code>az login</code>, select the correct subscription, then run Terraform commands from <code>terraform/</code>.</li>
+        <li>Run <code>terraform fmt -recursive</code>, <code>terraform init</code>, <code>terraform validate</code>, and <code>terraform plan</code>. Inspect every planned resource and cost before apply.</li>
+        <li>Push branch <code>feature/terraform-azure</code>; open a PR into <code>develop</code>. Never commit state files, credentials, or a private SSH key.</li>
+        <li>After review, apply from the approved environment/process. Immediately after the VM is ready, run <code>terraform output vm_public_ip</code>, <code>terraform output vm_admin_username</code>, and share those outputs plus the configured SSH source CIDR with Mano in the agreed team channel. These are connection details, not the private SSH key. In an automated setup, expose the outputs through the approved infrastructure pipeline/shared configuration store instead of relying on chat.</li>
+      </ol>
+      <h3><code>terraform/provider.tf</code></h3>
+      <pre><code>terraform {
+  required_version = "&gt;= 1.6.0"
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~&gt; 4.0"
+    }
+  }
+}
+
+provider "azurerm" {
+  features {}
+  subscription_id = var.subscription_id
+}
+}</code></pre>
+      <h3><code>terraform/variables.tf</code></h3>
+      <pre><code>variable "subscription_id" {
+  type      = string
+  sensitive = true
+}
+
+variable "location" {
+  type    = string
+  default = "centralindia"
+}
+
+variable "name_prefix" {
+  type    = string
+  default = "itgassetportal"
+}
+
+variable "admin_username" {
+  type    = string
+  default = "azureuser"
+}
+
+variable "ssh_public_key" {
+  type      = string
+  sensitive = true
+}
+
+variable "ssh_allowed_cidr" {
+  description = "Trusted public IPv4 CIDR, e.g. 203.0.113.10/32"
+  type        = string
+}</code></pre>
+      <h3><code>terraform/main.tf</code></h3>
+      <pre><code>resource "azurerm_resource_group" "portal" {
+  name     = "${var.name_prefix}-rg"
+  location = var.location
+}
+
+resource "azurerm_virtual_network" "portal" {
+  name                = "${var.name_prefix}-vnet"
+  address_space       = ["10.20.0.0/16"]
+  location            = azurerm_resource_group.portal.location
+  resource_group_name = azurerm_resource_group.portal.name
+}
+
+resource "azurerm_subnet" "portal" {
+  name                 = "${var.name_prefix}-subnet"
+  resource_group_name  = azurerm_resource_group.portal.name
+  virtual_network_name = azurerm_virtual_network.portal.name
+  address_prefixes     = ["10.20.1.0/24"]
+}
+
+resource "azurerm_network_security_group" "portal" {
+  name                = "${var.name_prefix}-nsg"
+  location            = azurerm_resource_group.portal.location
+  resource_group_name = azurerm_resource_group.portal.name
+  security_rule {
+    name                       = "allow-ssh-trusted-source"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "22"
+    source_address_prefix      = var.ssh_allowed_cidr
+    destination_address_prefix = "*"
+  }
+  security_rule {
+    name                       = "allow-http"
+    priority                   = 110
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "80"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+  security_rule {
+    name                       = "allow-https"
+    priority                   = 120
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "443"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+}
+
+resource "azurerm_public_ip" "portal" {
+  name                = "${var.name_prefix}-pip"
+  location            = azurerm_resource_group.portal.location
+  resource_group_name = azurerm_resource_group.portal.name
+  allocation_method   = "Static"
+  sku                 = "Standard"
+}
+
+resource "azurerm_network_interface" "portal" {
+  name                = "${var.name_prefix}-nic"
+  location            = azurerm_resource_group.portal.location
+  resource_group_name = azurerm_resource_group.portal.name
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.portal.id
+    private_ip_address_allocation = "Dynamic"
+    public_ip_address_id          = azurerm_public_ip.portal.id
+  }
+}
+
+resource "azurerm_network_interface_security_group_association" "portal" {
+  network_interface_id      = azurerm_network_interface.portal.id
+  network_security_group_id = azurerm_network_security_group.portal.id
+}
+
+resource "azurerm_linux_virtual_machine" "portal" {
+  name                            = "${var.name_prefix}-vm"
+  computer_name                   = "itgassetvm"
+  resource_group_name             = azurerm_resource_group.portal.name
+  location                        = azurerm_resource_group.portal.location
+  size                            = "Standard_B1s"
+  admin_username                  = var.admin_username
+  disable_password_authentication = true
+  network_interface_ids           = [azurerm_network_interface.portal.id]
+  admin_ssh_key {
+    username   = var.admin_username
+    public_key = var.ssh_public_key
+  }
+  os_disk {
+    caching              = "ReadWrite"
+    storage_account_type = "Standard_LRS"
+  }
+  source_image_reference {
+    publisher = "Canonical"
+    offer     = "0001-com-ubuntu-server-jammy"
+    sku       = "22_04-lts-gen2"
+    version   = "latest"
+  }
+}</code></pre>
+      <h3><code>terraform/outputs.tf</code></h3>
+      <pre><code>output "resource_group_name" {
+  value = azurerm_resource_group.portal.name
+}
+
+output "vm_public_ip" {
+  value = azurerm_public_ip.portal.ip_address
+}
+
+output "vm_admin_username" {
+  value = var.admin_username
+}</code></pre>
+      <p class="small">This is a demo starting point. Azure quotas, VM availability, pricing, and AzureRM provider behavior depend on the subscription. Inspect the plan before apply.</p>
+      <h3>Remote Terraform state (set up before using Actions)</h3>
+      <p>GitHub-hosted runners are temporary. Local Terraform state on a runner disappears after a job and cannot safely coordinate plan/apply. Before enabling the CI plan/apply jobs, Abinaya must bootstrap a private Azure Storage Account and Blob container for Terraform state, enable storage versioning/soft delete, restrict access to the team/workflow identities, and configure locking. Do not put this state account inside the same Terraform stack whose state it stores.</p>
+      <pre><code># terraform/backend.tf
+terraform {
+  backend "azurerm" {}
+}
+
+# Create the backend storage/container separately, then store only its
+# non-secret names in the protected GitHub Environment variables.
+# Never commit state or an access key.</code></pre>
+      <h3><code>.gitignore</code> entries</h3>
+      <pre><code>.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log</code></pre>
+      <h3><code>.github/workflows/terraform.yml</code> plan checks</h3>
+      <pre><code>name: Terraform validation and plan
+on:
+  pull_request:
+    paths: ["terraform/**"]
+  push:
+    branches: [main]
+    paths: ["terraform/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  plan:
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: terraform-plan
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: terraform
+    env:
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_ssh_public_key: ${{ secrets.VM_SSH_PUBLIC_KEY }}
+      TF_VAR_ssh_allowed_cidr: ${{ vars.SSH_ALLOWED_CIDR }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=${{ vars.TFSTATE_KEY }}" \
+            -backend-config="use_oidc=true" \
+            -backend-config="use_azuread_auth=true"
+      - run: terraform plan -input=false -out=tfplan
+      - run: terraform show -no-color tfplan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-terraform-plan
+          path: terraform/tfplan
+          retention-days: 1
+
+  apply:
+    if: github.event_name == 'push'
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: terraform-apply
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: terraform
+    env:
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_ssh_public_key: ${{ secrets.VM_SSH_PUBLIC_KEY }}
+      TF_VAR_ssh_allowed_cidr: ${{ vars.SSH_ALLOWED_CIDR }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_APPLY_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_APPLY_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-terraform-plan
+          path: terraform
+      - run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=${{ vars.TFSTATE_KEY }}" \
+            -backend-config="use_oidc=true" \
+            -backend-config="use_azuread_auth=true"
+      - run: terraform apply -auto-approve tfplan</code></pre>
+      <p class="small">This deliberately runs only unauthenticated fmt/init/validate on PRs. The authenticated plan runs after a reviewed Terraform change reaches <code>main</code> and uses a dedicated <code>terraform-plan</code> GitHub Environment with a least-privilege Azure plan identity via OIDC (plus the backend permissions needed to read state/manage its lock). Configure its federated credential to trust only this repository and the intended branch/environment. It publishes the exact binary plan reviewed in the Actions log; treat that short-lived artifact as sensitive because plans can contain values, restrict access, and do not download/share it casually. The apply job uses a separate write-enabled identity and is held at the <code>terraform-apply</code> Environment approval gate; require an authorized infrastructure operator to approve after reviewing the plan-job log. It applies the same plan artifact rather than silently recalculating a different plan. Configure the remote backend before running either job; both jobs must initialize the exact same backend/key. Never commit <code>.tfstate</code>. Check GitHub plan support for required Environment reviewers.</p>
+      <div class="notice warning"><strong>Security:</strong> never allow SSH from <code>0.0.0.0/0</code> for this project. Use the team's trusted public IP with a <code>/32</code> CIDR. Keep the private key local; provide only the public key to Terraform. Terraform apply may create billable resources.</div>
+    </section>
+
+    <section id="mano">
+      <h2>M5 · Mano — VM, Apache/Nginx, deployment & rollback</h2>
+      <p><strong>Your goal:</strong> configure the VM once, then make every app release repeatable and recoverable.</p>
+      <ol>
+        <li>Coordinate with Abinaya while Terraform apply runs. As soon as it completes, receive the VM public IP/hostname, admin username, and allowed SSH source CIDR through the agreed team channel or shared configuration store. Confirm your source IP is allowed before trying SSH. Never ask Abinaya to send you a private key.</li>
+        <li>Install Apache and Nginx; keep Apache bound to localhost port 8080. Nginx listens publicly on port 80 and proxies to Apache.</li>
+        <li>Prepare versioned release folders, such as <code>/var/www/asset-portal/releases/&lt;commit-sha&gt;</code>, and a <code>current</code> symlink for Apache's document root.</li>
+        <li>Add <code>deployment/nginx/asset-portal.conf</code> and Apache site configuration. Validate with <code>nginx -t</code> and <code>apachectl configtest</code>.</li>
+        <li>Write <code>deployment/deploy.sh</code> to copy the built/static <code>app/</code> files into a new release, atomically switch <code>current</code>, reload Apache/Nginx, and run an HTTP health check.</li>
+        <li>Write <code>deployment/rollback.sh</code> to switch <code>current</code> to the previous known-good release, reload services, and verify HTTP 200.</li>
+        <li>Own the VM-side deployment setup: create a dedicated deploy account, then create a key pair on your secure workstation with <code>ssh-keygen -t ed25519 -C "itg-asset-portal-deploy" -f ~/.ssh/itg-asset-portal-deploy</code>. Install only the public key (<code>~/.ssh/itg-asset-portal-deploy.pub</code>) in the VM deploy user's <code>~/.ssh/authorized_keys</code>; keep the private key (<code>~/.ssh/itg-asset-portal-deploy</code>) only on your secure workstation until you enter it directly in GitHub Environment secrets. Verify the VM host key and configure the required restricted sudo command.</li>
+        <li>Create the protected GitHub <code>production</code> Environment yourself (requires repository admin access). Add <code>VM_HOST</code>, <code>VM_USER</code>, and <code>VM_KNOWN_HOSTS</code> as Environment secrets or variables per policy; paste the private key file directly into the <code>VM_SSH_KEY</code> Environment secret field. Never send the private key to Kamil, paste it into chat, or commit it. If you lack permission, ask the repository owner to grant the required access rather than sending the key to another teammate. Protect the Environment with a required reviewer if supported for the project.</li>
+        <li>Tell Kamil the exact Environment and secret/variable names—not their secret values—so he can reference them in the Actions YAML. Coordinate with M1/M2 on which directory is deployable. Do not deploy from a feature branch to production.</li>
+      </ol>
+      <h3>First-time VM setup</h3>
+      <pre><code>sudo apt update
+sudo apt install -y apache2 nginx
+sudo useradd --create-home --shell /bin/bash --gid www-data assetdeploy
+sudo install -d -o assetdeploy -g www-data -m 2755 /var/www/asset-portal/releases
+sudo a2enmod rewrite
+sudo systemctl enable --now apache2 nginx</code></pre>
+            <p class="small">If the dedicated deploy user already exists, do not rerun <code>useradd</code>; verify its group and directory ownership instead. The setgid release directory keeps uploaded files group-readable by Apache. Configure a narrowly scoped sudoers entry for the validated activation helper only, then check it with <code>sudo visudo -cf /etc/sudoers.d/asset-portal-deploy</code>.</p>
+            <pre><code># /etc/sudoers.d/asset-portal-deploy
+assetdeploy ALL=(root) NOPASSWD: /usr/local/sbin/asset-portal-activate</code></pre>
+            <p class="small">The helper must strictly validate its single commit-SHA argument. Do not grant the deployment account unrestricted passwordless sudo.</p>
+      <h3>Apache site: <code>/etc/apache2/ports.conf</code></h3>
+      <pre><code># Remove/comment the default "Listen 80" line, then set:
+Listen 127.0.0.1:8080</code></pre>
+      <h3>Apache virtual host</h3>
+      <pre><code>&lt;VirtualHost 127.0.0.1:8080&gt;
+    ServerName localhost
+    DocumentRoot /var/www/asset-portal/current
+    &lt;Directory /var/www/asset-portal/current&gt;
+        Options -Indexes
+        AllowOverride None
+        Require all granted
+    &lt;/Directory&gt;
+    ErrorLog ${APACHE_LOG_DIR}/asset-portal-error.log
+    CustomLog ${APACHE_LOG_DIR}/asset-portal-access.log combined
+&lt;/VirtualHost&gt;</code></pre>
+      <p>Save the virtual host as <code>/etc/apache2/sites-available/asset-portal.conf</code>. Disable the default site and enable this one:</p>
+      <pre><code>sudo a2dissite 000-default
+sudo a2ensite asset-portal
+sudo apachectl configtest
+sudo systemctl reload apache2</code></pre>
+      <h3>Nginx reverse proxy: <code>deployment/nginx/asset-portal.conf</code></h3>
+      <pre><code>server {
+    listen 80;
+    server_name _;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</code></pre>
+      <p>Install that file as <code>/etc/nginx/sites-available/asset-portal</code>, link it into <code>sites-enabled</code>, disable the default site, then validate and reload:</p>
+      <pre><code>sudo ln -sfn /etc/nginx/sites-available/asset-portal /etc/nginx/sites-enabled/asset-portal
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx</code></pre>
+      <h3>Deployment/health-check outline</h3>
+      <pre><code># Run on VM after copying files into a new release directory.
+sudo ln -sfn /var/www/asset-portal/releases/RELEASE_ID \
+  /var/www/asset-portal/current.next
+sudo mv -Tf /var/www/asset-portal/current.next \
+  /var/www/asset-portal/current
+sudo systemctl reload apache2
+sudo nginx -t
+sudo systemctl reload nginx
+curl --fail --silent --show-error http://127.0.0.1/ &gt; /dev/null
+systemctl is-active --quiet apache2
+systemctl is-active --quiet nginx</code></pre>
+      <p class="small">Replace <code>RELEASE_ID</code> from a validated commit/tag; do not copy this literal command into automation unchanged. Keep one previous release pointer so rollback is a deliberate switch, not a rebuild.</p>
+      <h3>VM-side activation helper: <code>/usr/local/sbin/asset-portal-activate</code></h3>
+      <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+release_id="${1:?release id required}"
+[[ "$release_id" =~ ^[0-9a-f]{40}$ ]] || {
+  echo "Release ID must be a 40-character commit SHA." &gt;&amp;2
+  exit 2
+}
+root="/var/www/asset-portal"
+new_release="$root/releases/$release_id"
+[[ -d "$new_release" ]] || { echo "Release not found." &gt;&amp;2; exit 1; }
+
+if [[ -L "$root/current" ]]; then
+  old_release="$(readlink -f "$root/current")"
+  ln -sfn "$old_release" "$root/previous.next"
+  mv -Tf "$root/previous.next" "$root/previous"
+fi
+ln -sfn "$new_release" "$root/current.next"
+mv -Tf "$root/current.next" "$root/current"
+
+if ! nginx -t || ! systemctl reload apache2 || ! systemctl reload nginx \
+  || ! curl --fail --silent --show-error http://127.0.0.1/ &gt; /dev/null; then
+  if [[ -L "$root/previous" ]]; then
+    ln -sfn "$(readlink -f "$root/previous")" "$root/current.next"
+    mv -Tf "$root/current.next" "$root/current"
+    systemctl reload apache2 || true
+    systemctl reload nginx || true
+  fi
+  exit 1
+fi</code></pre>
+      <p class="small">Install the helper as root-owned and executable. Allow the deploy user to run only this fixed command via sudoers; do not grant unrestricted passwordless sudo. Set release-folder ownership so the SSH deploy user can upload files.</p>
+    </section>
+
+    <section id="release">
+      <h2>Release, health check, failure demo & rollback</h2>
+      <h3>Normal production release</h3>
+      <ol>
+        <li>When integrated features are ready, open a PR from <code>develop</code> into <code>main</code>.</li>
+        <li>Review the diff, test results, deployment changes, and any Terraform plan. Require approval before merge.</li>
+        <li>Merge to <code>main</code>. The production workflow reruns tests. The deploy job must use <code>needs: test</code>, so failure blocks deployment.</li>
+        <li>On success, deploy the static site, reload services, and test the public URL. Verify <code>systemctl is-active apache2</code>, <code>systemctl is-active nginx</code>, and an HTTP response.</li>
+        <li>Only after health checks pass, create/publish the matching GitHub Release tag: <code>v1.0</code> for initial features and <code>v1.1</code> for the enhanced dashboard.</li>
+      </ol>
+      <h3>Rollback procedure</h3>
+      <ol>
+        <li>Stop promoting changes. Record the failed deployment's commit SHA and workflow run.</li>
+        <li>Run the protected <code>rollback.yml</code> workflow or execute Mano's reviewed <code>deployment/rollback.sh</code>.</li>
+        <li>Switch the <code>current</code> symlink to the previous stable release; reload Apache and Nginx.</li>
+        <li>Verify both services are active and the public site responds. Capture the rollback log and a working-page screenshot.</li>
+        <li>Open a fix PR. Do not delete the failed release until the recovery has been verified and evidence captured.</li>
+      </ol>
+      <h3><code>.github/workflows/rollback.yml</code> manual recovery</h3>
+      <pre><code>name: Roll back production
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Configure SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" &gt; ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" &gt; ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Restore previous release
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+        run: ssh "$VM_USER@$VM_HOST" \
+          "sudo /usr/local/sbin/asset-portal-rollback"
+      - name: Verify recovered site
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: curl --fail --retry 5 --retry-delay 3 "http://$VM_HOST/"</code></pre>
+      <p class="small">Protect the <code>production</code> Environment with required reviewers. The VM rollback helper should atomically switch to <code>previous</code>, reload services, test localhost HTTP, and fail loudly if recovery fails.</p>
+      <h3>VM-side rollback helper: <code>/usr/local/sbin/asset-portal-rollback</code></h3>
+      <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+root="/var/www/asset-portal"
+[[ -L "$root/previous" ]] || { echo "No previous release found." &gt;&amp;2; exit 1; }
+old_current="$(readlink -f "$root/current")"
+previous="$(readlink -f "$root/previous")"
+[[ -d "$previous" ]] || { echo "Previous release is missing." &gt;&amp;2; exit 1; }
+
+ln -sfn "$previous" "$root/current.next"
+mv -Tf "$root/current.next" "$root/current"
+ln -sfn "$old_current" "$root/previous.next"
+mv -Tf "$root/previous.next" "$root/previous"
+
+if ! systemctl reload apache2 || ! systemctl reload nginx \
+  || ! curl --fail --silent --show-error http://127.0.0.1/ &gt; /dev/null; then
+  echo "Rollback health check failed." &gt;&amp;2
+  exit 1
+fi</code></pre>
+      <p class="small">Install this script root-owned and executable at the path used by rollback.yml. Review it and test recovery on a non-production VM before the demonstration.</p>
+      <h3>Evidence checklist for submission</h3>
+      <ul class="checklist">
+        <li>GitHub repository with branches, PRs, and reviewer approvals.</li>
+        <li>Passing and intentionally failing test workflow logs; demonstrate deploy blocked on failure.</li>
+        <li>Terraform fmt/validate/plan and approved apply evidence; Azure resource group, VNet, subnet, NSG, public IP, NIC, VM.</li>
+        <li>Apache and Nginx configuration plus successful health-check evidence.</li>
+        <li>Working application URL and screenshots of registration, search, allocation, return, dashboard, and persistence after refresh.</li>
+        <li>GitHub Release tags <code>v1.0</code> and <code>v1.1</code>, plus rollback logs and recovery screenshot.</li>
+        <li>OpenAI development record: prompts used, generated screens, and code snippets required by the submission.</li>
+      </ul>
+      <div class="notice success"><strong>Definition of done:</strong> every asset rule is tested; data survives refresh; PR checks pass; deploy cannot run after test failure; the live app is healthy; and rollback restores a known-good version.</div>
+    </section>
+
+    <section id="client-demo">
+      <h2>Client demo &amp; team defence</h2>
+      <p>Use this as the presentation sequence. Keep the Azure portal, application, repository PR, Actions run, and release page ready in separate browser tabs. Use the same browser profile for the persistence demonstration, and never show credential or private-key values.</p>
+      <div class="notice warning"><strong>Honest demo boundary:</strong> this project uses browser <code>localStorage</code>. It persists after refresh in the same browser profile, but is not shared between users/devices and is not a centralized inventory database. Do not claim production multi-user concurrency, authentication, backup, or audit capabilities.</div>
+      <h3>10–15 minute client walkthrough</h3>
+      <ol>
+        <li><strong>Opening (30 seconds):</strong> “This is a proof-of-concept IT asset portal. We’ll show the asset lifecycle and the controls that validate and deploy changes to Azure.”</li>
+        <li><strong>Register and search (2 minutes):</strong> register a Laptop with a unique ID, manufacturer, model, and purchase date. Find it by ID and another search field.</li>
+        <li><strong>Allocate and prevent duplicates (2 minutes):</strong> allocate it to an employee with ID and name, then attempt a second allocation and show the rejection.</li>
+        <li><strong>Return and status (1 minute):</strong> return it and show Available. Demonstrate maintenance/retired status with a separate demo asset.</li>
+        <li><strong>Dashboard and persistence (1 minute):</strong> show total and status counts, refresh the same browser profile, and confirm the record remains.</li>
+        <li><strong>Pull request and tests (2 minutes):</strong> show a reviewed PR and passing required checks. Explain that GitHub branch rules enforce approval; Actions does not approve PRs.</li>
+        <li><strong>Azure and hosting (2 minutes):</strong> show Central India resources and explain Browser → Azure Public IP → Nginx → Apache → static portal.</li>
+        <li><strong>Release and recovery (2–3 minutes):</strong> show only actual v1.0/v1.1 release tags and deployment logs. If a rehearsal exists, show the failed-test gate, rollback log, and recovered health check.</li>
+      </ol>
+      <h3>Who presents each section</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Presenter</th><th>What to explain</th><th>Evidence</th></tr></thead>
+          <tbody>
+            <tr><td>Ishwa (M1)</td><td>Registration, generated IDs, search, asset list, dashboard UI</td><td>Live portal and refresh check</td></tr>
+            <tr><td>Nisha (M2)</td><td>Employee allocation, return, status rules, duplicate prevention</td><td>Successful allocation and blocked duplicate</td></tr>
+            <tr><td>Kamil (M3)</td><td>Branches, PR checks, test suite, release gate</td><td>PR, Actions logs, protected branch settings</td></tr>
+            <tr><td>Abinaya (M4)</td><td>Terraform plan and Azure resource dependencies</td><td>Reviewed plan and Azure resource inventory</td></tr>
+            <tr><td>Mano (M5)</td><td>Nginx/Apache request path, automated deploy, health check, rollback</td><td>Service status, deployment/rollback logs, public URL</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Presenter rule:</strong> say a feature, deployment, release, or recovery is complete only when you can show its evidence. Otherwise describe it as planned or ready for demonstration; do not fabricate screenshots, logs, tags, or cloud resources.</p>
+    </section>
+
+    <section id="client-qa">
+      <h2>Client questions &amp; answer points</h2>
+      <h3>Is the inventory shared across the team?</h3>
+      <p>No. The case study specifies browser <code>localStorage</code>. Data survives a refresh in the same browser profile but does not synchronize between people, devices, or browsers. Shared production inventory would need an API and centralized database.</p>
+      <h3>Can two users allocate the same asset at the same time?</h3>
+      <p>The demo prevents a second allocation in its local saved state. Without a backend and transactional locking, it cannot guarantee cross-user concurrency safety. A production system must validate allocation on the server.</p>
+      <h3>What happens if tests fail?</h3>
+      <p>The test job fails and the dependent deploy job is skipped because it declares <code>needs: test</code>. Repository branch protection independently enforces PR approval and required status checks.</p>
+      <h3>How is a bad deployment recovered?</h3>
+      <p>Each deploy uses a versioned release directory. Rollback switches the active release to the previous known-good version and checks Apache, Nginx, and HTTP health before declaring recovery.</p>
+      <h3>Is the demonstrator production-hardened?</h3>
+      <p>No. It demonstrates the requested workflow. Real production would additionally require TLS, identity and access control, shared server-side data, audit history, backups, monitoring/alerting, patch management, and approved operational security controls.</p>
+      <h3>Who manages deployment credentials?</h3>
+      <p>Mano owns the deploy key and production GitHub Environment. Abinaya supplies non-secret VM outputs after provisioning. Kamil references secret names in workflow code; private keys are never committed or shared with Kamil.</p>
+      <div class="notice success"><strong>Final readiness gate:</strong> show the application, passing tests, reviewed PR, Azure resources, healthy services, release tags, and rollback evidence only when each is actually available. Clearly identify anything not yet demonstrated.</div>
+    </section>
+
+    <section>
+      <h2>GitHub links & final quick reference</h2>
+      <ul>
+        <li><a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-">Open the project repository</a></li>
+        <li><a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-/tree/main/docs/guide">Existing HTML guide pages</a></li>
+        <li><a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-/blob/main/docs/IMPLEMENTATION-WORKFLOW.md">Existing implementation workflow</a></li>
+      </ul>
+      <table>
+        <thead><tr><th>Need</th><th>Do this</th></tr></thead>
+        <tbody>
+          <tr><td>Start work</td><td>Pull <code>develop</code>; create a named feature branch.</td></tr>
+          <tr><td>Share work</td><td>Commit, push, open PR to <code>develop</code>; wait for tests and review.</td></tr>
+          <tr><td>Provision Azure</td><td>Abinaya runs reviewed Terraform from <code>terraform/</code> in Central India.</td></tr>
+          <tr><td>Release app</td><td>Merge approved PR to <code>main</code>; test job passes before deploy job.</td></tr>
+          <tr><td>Recover a bad release</td><td>Mano restores previous release; verify health before closing incident.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+  <footer>ITG-DEVOPS-004 · Master Implementation &amp; Client Demo Guide · Save or print this page as PDF for a meeting handout.</footer>
+</body>
+</html>
