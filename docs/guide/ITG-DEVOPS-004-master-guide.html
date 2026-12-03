@@ -251,13 +251,13 @@ git push -u origin feature/short-task-name
         <li><strong>Kamil opens his own workflow PR manually.</strong> After his push check passes, he creates a PR from <code>feature/testing-cicd</code> to <code>develop</code>. Because this workflow is not yet on the base branch, the initial PR uses the green push check plus a different teammate's manual review. After merge, the workflow can validate later PRs. The author never approves their own PR.</li>
         <li><strong>Everyone creates their own feature branch from the now-published <code>develop</code>.</strong> Ishwa uses <code>feature/asset-registration</code>; Nisha uses <code>feature/asset-allocation</code>; Abinaya uses <code>feature/terraform-azure</code>; Mano uses <code>feature/deployment-webserver</code>. No one pushes feature work directly to <code>develop</code> or <code>main</code>.</li>
         <li><strong>Ishwa and Nisha bring their already-generated app code into Git.</strong> Their app files are <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>. They inspect their generated output, copy the implementation into these repository paths, run it locally, commit, and push their own branches. Ishwa and Nisha coordinate because they may both need to change <code>app/app.js</code>; if one PR merges first, the other updates from <code>develop</code>, resolves any conflicts, and runs the checks again.</li>
-        <li><strong>Abinaya and Mano work in parallel on separate areas.</strong> Abinaya creates the Terraform files and <code>terraform.yml</code>. Mano creates the web-server/deployment scripts plus <code>deploy.yml</code> and <code>rollback.yml</code>, including SSH setup if the approved deployment route uses SSH. Kamil focuses on PR checks and the application test suite. Mano waits for Abinaya’s VM handoff before configuring the server. Azure accounts may differ, but the approved tenant/subscription target and access must be coordinated.</li>
-        <li><strong>Each contributor pushes a feature branch.</strong> The branch author commits their work and runs <code>git push</code>. GitHub Actions automatically runs <code>pr-check.yml</code> for a matching feature push. After the application and test suite are ready, <code>test.yml</code> also runs the full application tests on feature-branch pushes. A push does <em>not</em> create a Pull Request.</li>
+        <li><strong>Abinaya and Mano work in parallel on separate areas.</strong> Abinaya creates the Terraform files and <code>terraform.yml</code>. Mano creates the web-server/deployment scripts plus <code>deploy.yml</code> and <code>rollback.yml</code>, including SSH setup if the approved deployment route uses SSH. Kamil starts with lightweight repository checks and adds the application test suite after reviewing the delivered app. Mano waits for Abinaya’s VM handoff before configuring the server. Azure accounts may differ, but the approved tenant/subscription target and access must be coordinated.</li>
+        <li><strong>Each contributor pushes a feature branch.</strong> The branch author commits their work and runs <code>git push</code>. GitHub Actions automatically runs lightweight <code>pr-check.yml</code> checks on feature pushes and PRs. Terraform changes also receive the separate Terraform checks in <code>terraform.yml</code>. The full browser test suite does not run on every feature push or feature-to-<code>develop</code> PR; a push does <em>not</em> create a Pull Request.</li>
         <li><strong>Use the check result to decide the next step.</strong> If validation fails, the author reads the log, fixes the code or workflow on the same feature branch, commits, and pushes again. GitHub reruns the check. If it passes, the author manually opens a PR with base <code>develop</code> and compare set to their feature branch.</li>
         <li><strong>A teammate reviews the PR.</strong> The reviewer checks the diff, requirements, secrets, and validation results and leaves approval or requested changes. If changes are requested, the author updates the same branch and pushes; the PR updates and checks run again. A different authorized reviewer approves after the changes are satisfactory.</li>
         <li><strong>Merge reviewed PRs into <code>develop</code>.</strong> Merge only when required checks pass and human review is complete. After each merge, other open branches should update from <code>develop</code> and re-run checks, especially when shared application files changed.</li>
-        <li><strong>Kamil writes one Playwright spec after inspecting the merged app.</strong> He reviews the actual implementation, identifies the real UI controls and persistence behavior, and places TC01–TC07 in <code>tests/asset-portal.spec.js</code>. Playwright runs the browser tests from this single spec file. Once the app is in <code>develop</code> and the suite passes locally, <code>test.yml</code> runs on feature pushes and PRs targeting <code>develop</code>/<code>main</code>; the deployment workflow runs tests again on a <code>main</code> push.</li>
-        <li><strong>Promote an integrated release through a second PR.</strong> When app, tests, Terraform, and server scripts are ready, the team opens a PR from <code>develop</code> to <code>main</code>. Required tests and review run again. After merge, <code>deploy.yml</code> runs its test job and deploys only if it passes (<code>deploy.needs: test</code>); then the team checks health and publishes the release.</li>
+        <li><strong>Kamil writes one Playwright spec after inspecting the merged app.</strong> He reviews the actual implementation, identifies the real UI controls and persistence behavior, and places TC01–TC07 in <code>tests/asset-portal.spec.js</code>. Playwright runs locally while he develops the suite; the GitHub full-test workflow is reserved for the release PR targeting <code>main</code> and for the pre-deployment test job.</li>
+        <li><strong>Promote an integrated release through a second PR.</strong> When app, tests, Terraform, and server scripts are ready, the team opens a PR from <code>develop</code> to <code>main</code>. <code>test.yml</code> runs the full browser suite on this release PR. After review and passing tests, merge to <code>main</code>; <code>deploy.yml</code> runs the suite once more and deploys only if it passes (<code>deploy.needs: test</code>). Then the team checks health and publishes the release.</li>
       </ol>
       <h3>Decision path: feature push, PR, and review</h3>
       <pre><code>Kamil creates develop from main
@@ -275,24 +275,27 @@ Review approved?
        Members create feature branches from develop
                  ↓
        Push feature code → pr-check.yml runs automatically
+       Terraform changes → terraform.yml validation
                  ↓
-       PR validation passed?
+       Lightweight checks passed?
          ├─ NO → Fix code → push again → pr-check.yml reruns
          └─ YES → Branch author manually creates PR to develop
                          ↓
-                  Another teammate reviews
+                  Another teammate reviews → merge to develop
                          ↓
-                  Review approved?
-                    ├─ NO → Address comments → update same PR → checks/review repeat
-                    └─ YES → Merge to develop
-                                  ↓
-                         develop → main PR
-                                  ↓
-                   Full tests pass + approval → merge
-                                  ↓
-               deploy.yml test passes? → Deploy / Block deploy</code></pre>
+                  develop → main PR
+                         ↓
+              test.yml runs full app suite
+                         ↓
+              Tests pass and review approved?
+                ├─ NO → Fix PR → checks rerun
+                └─ YES → Merge to main
+                              ↓
+                    deploy.yml runs tests again
+                              ↓
+                    PASS → deploy / FAIL → block deploy</code></pre>
       <h3>The develop-to-main release gate: two separate test runs</h3>
-      <p>Once Kamil's <code>test.yml</code> and suite have been merged and are active, opening the release PR from <code>develop</code> to <code>main</code> triggers the pre-merge test run. Configure <code>test.yml</code>'s successful status check as required in the <code>main</code> branch ruleset; otherwise GitHub reports failures, but may still allow a user with bypass permission to merge. A failed check means fix and push to the same PR branch, wait for the rerun, and do not approve or merge while it is red.</p>
+      <p>This project deliberately keeps feature integration lightweight so Abinaya's Terraform and Mano's server/deployment changes do not trigger unrelated Playwright browser tests on every push. Feature pushes and feature PRs to <code>develop</code> run <code>pr-check.yml</code>; Terraform paths also run their own <code>terraform.yml</code> validation. The full application suite runs at the release gate: opening the PR from <code>develop</code> to <code>main</code> triggers <code>test.yml</code>. After merge, <code>deploy.yml</code> runs the suite again before deployment. This is a project-sized compromise: a larger organization might use separate path-filtered app, infrastructure, and deployment validation workflows, while this team keeps routine feature checks simple and tests the complete application at release and deployment. Configure the successful release check as required in the <code>main</code> branch ruleset; otherwise GitHub reports failures, but may still allow a user with bypass permission to merge. A failed check means fix and push to the same PR branch, wait for the rerun, and do not approve or merge while it is red.</p>
       <pre><code>PR: develop → main
         ↓
 test.yml runs npm ci → npm test
@@ -313,7 +316,7 @@ All required tests pass?
                            Azure VM → Nginx → Apache → app
                                        ↓
                                 public health check</code></pre>
-      <p class="small">These are two distinct runs: <code>test.yml</code> checks the proposed merge before production, while <code>deploy.yml</code> repeats the suite on the merged <code>main</code> commit immediately before deploying. Branch protection prevents a normal merge when the PR check fails; <code>needs: test</code> independently prevents the deploy job from running if the post-merge test fails, even if a merge bypass occurs. A PR does not trigger deployment because <code>deploy.yml</code> listens for a push to <code>main</code>.</p>
+      <p class="small">These are two distinct runs: <code>test.yml</code> checks the proposed <code>develop → main</code> merge, while <code>deploy.yml</code> repeats the suite on the merged <code>main</code> commit immediately before deploying. Branch protection prevents a normal merge when the release-PR check fails; <code>needs: test</code> independently prevents the deploy job from running if the post-merge test fails, even if a merge bypass occurs. A PR does not trigger deployment because <code>deploy.yml</code> listens for a push to <code>main</code>.</p>
       <div class="notice warning"><strong>Why Actions does not approve a PR:</strong> GitHub Actions reports automated check results; it does not provide independent human judgment about design, scope, user impact, or whether the change is appropriate. A green check is evidence that automation passed—not approval. The PR author creates the PR, and a different authorized teammate reviews and approves it. Repository branch rules enforce that separation.</div>
       <h3>How Kamil Creates Test Cases</h3>
       <p>Ishwa and Nisha have already generated application code. Kamil must not invent function names, object fields, DOM IDs, test selectors, or a storage key before seeing it. The known repository destinations are <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>; the exact implementation inside those files must be discovered from the code they deliver.</p>
@@ -324,7 +327,7 @@ All required tests pass?
         <li><strong>Create one test file after discovery.</strong> Put TC01–TC07 in <code>tests/asset-portal.spec.js</code>. Use the actual interface to check registration, search, allocation, return, status changes, duplicate prevention, and persistence after page reload. No additional test spec, Playwright config, or root package manifest is required.</li>
         <li><strong>Verify the seven required outcomes in the same file.</strong> TC01 registration creates and displays a valid asset; TC02 search finds a matching asset; TC03 allocation records the employee; TC04 return makes the asset available; TC05 status changes correctly; TC06 a second active allocation is rejected; TC07 in <code>tests/asset-portal.spec.js</code>, create an asset, call Playwright <code>page.reload()</code>, and confirm it remains visible in that browser context.</li>
         <li><strong>Run tests locally and iterate with M1/M2.</strong> If the UI has no stable accessible selector, ask Ishwa/Nisha to add a label or suitable selector based on the actual markup. If a business rule fails, report the observed behavior and coordinate a fix with the app owner; do not make a test pass by weakening the requirement.</li>
-        <li><strong>Wire the single test command into <code>test.yml</code>.</strong> Run <code>npm ci</code> and <code>npm test</code> from <code>tests/</code> on a clean checkout. After the app and suite are in <code>develop</code>, run it on feature pushes and PRs targeting <code>develop</code> and <code>main</code>; the deployment workflow runs the same suite again on a <code>main</code> push.</li>
+        <li><strong>Wire the single test command into <code>test.yml</code>.</strong> Run <code>npm ci</code> and <code>npm test</code> from <code>tests/</code> on a clean checkout. Configure the GitHub workflow to run the full suite on PRs targeting <code>main</code>, the release gate from <code>develop</code>. Mano's deployment workflow runs the same suite again on a <code>main</code> push. Feature pushes and PRs to <code>develop</code> use lightweight checks.</li>
       </ol>
       <div class="notice success"><strong>Testing principle:</strong> the requirements define <em>what</em> must be verified; Ishwa and Nisha’s delivered code determines <em>how</em> Kamil writes each test. The guide intentionally does not prescribe app function names, DOM IDs, or a storage key.</div>
     </section>
@@ -379,7 +382,7 @@ All required tests pass?
         <li>Wait until Ishwa and Nisha push their already-generated app into <code>app/index.html</code>, <code>app/styles.css</code>, and <code>app/app.js</code>, and the reviewed app PRs merge into <code>develop</code>.</li>
         <li>Inspect the actual code and run the portal. Identify available functions/exports, data structures, labels/IDs or accessible selectors, and the real browser storage mechanism before choosing test style or writing selectors.</li>
         <li>Then create only <code>tests/package.json</code> and <code>tests/asset-portal.spec.js</code>; generate <code>tests/package-lock.json</code> with <code>npm install</code>. Put all seven checks, including reload/persistence, in that one browser test file. Do not create a second spec, a Playwright config, or a root <code>package.json</code>.</li>
-        <li>Run the actual test command locally and on a clean checkout. Only after the app is merged and the suite passes locally should <code>test.yml</code> run the full tests on pushes to feature branches and <code>develop</code>, and on PRs to <code>develop</code> and <code>main</code>. Make its successful result a required PR check.</li>
+        <li>Run the actual test command locally and on a clean checkout. Configure <code>test.yml</code> to run the full suite only on PRs targeting <code>main</code>, making it the release gate for <code>develop → main</code>. The deployment workflow runs the same tests again after a push to <code>main</code>. Feature pushes and feature PRs to <code>develop</code> use lightweight repository checks instead of the browser suite.</li>
         <li>Protect branches with required PR review and checks. Review other members' changes, but never approve your own PR.</li>
       </ol>
       <div class="notice warning"><strong>Staged CI rollout:</strong> the initial <code>pr-check.yml</code> validates basic repository hygiene and can run before app code is complete. Add the full business-test workflow only after Kamil has inspected the delivered app and implemented matching tests; this avoids failing PRs because of guessed or unfinished code.</div>
@@ -394,7 +397,7 @@ npm pkg set scripts.test="playwright test"
 npx playwright install chromium
 npm test</code></pre>
       <p>Before <code>npm test</code>, start the static app server in a second terminal at the repository root: <code>python3 -m http.server 4173 --directory app</code>. The spec opens <code>http://127.0.0.1:4173</code>.</p>
-      <p class="small">Keep all TC01–TC07 assertions in this one file. Use the actual UI and selectors discovered in the app. A successful test run is required before <code>test.yml</code> is enforced on PRs. Before the app and suite are ready, feature pushes use only the lightweight <code>pr-check.yml</code>; afterward, full tests run on feature pushes too.</p>
+      <p class="small">Keep all TC01–TC07 assertions in this one file. Use the actual UI and selectors discovered in the app. Run the tests locally as you develop them. In GitHub, reserve <code>test.yml</code> for PRs targeting <code>main</code> (the release PR); Mano's deployment workflow runs them again on a <code>main</code> push. Feature pushes and PRs to <code>develop</code> stay on lightweight checks, avoiding unnecessary browser runs for Terraform/server-only changes.</p>
       <h3><code>.github/workflows/pr-check.yml</code></h3>
       <pre><code>name: PR validation
 on:
@@ -420,7 +423,7 @@ jobs:
           else
             git diff --check "$GITHUB_SHA^" "$GITHUB_SHA"
           fi</code></pre>
-      <p class="small">This intentionally lightweight check works before all team files exist. It catches whitespace errors but does not validate business behavior. After Kamil inspects the delivered app and the suite is ready, <code>test.yml</code> also checks required application files and runs the full suite on feature pushes, pushes to <code>develop</code>, and PRs targeting <code>develop</code>/<code>main</code>.</p>
+      <p class="small">This intentionally lightweight check works before all team files exist. It catches whitespace errors but does not validate business behavior. It runs on feature pushes and PRs targeting <code>develop</code>/<code>main</code>; the full application suite is intentionally reserved for the release PR to <code>main</code> and the pre-deployment test job.</p>
       <h3>Kamil's exact file creation steps</h3>
       <ol>
         <li>In VS Code, choose <strong>File → Open Folder</strong> and select the cloned <code>ITG-DEVOPS-004-ITG-004-</code> folder. Open <strong>Terminal → New Terminal</strong> and run <code>git status</code> to confirm the terminal is at the repository root.</li>
@@ -442,10 +445,8 @@ git push -u origin feature/testing-cicd
       <h3>Follow-up: <code>.github/workflows/test.yml</code> after tests are ready</h3>
       <pre><code>name: Automated tests
 on:
-  push:
-    branches: ["feature/**", develop]
   pull_request:
-    branches: [develop, main]
+    branches: [main]
 
 permissions:
   contents: read
@@ -485,8 +486,8 @@ jobs:
         run: npm test
         working-directory: tests</code></pre>
       <div class="notice warning"><strong>Deployment workflow hand-off:</strong> Kamil stops at <code>test.yml</code>. Mano creates <code>deploy.yml</code> and <code>rollback.yml</code>, including any SSH setup, secrets references, health check, and recovery commands. Mano's deployment workflow must run the same <code>npm test</code> suite and define <code>deploy.needs: test</code>. See the copy/paste deploy example in Mano's section. Kamil reviews the test dependency, but never receives the SSH key or secret values.</div>
-      <h3>Optional failure demonstration (do this on a feature branch)</h3>
-      <ol><li>Use an isolated demo branch/environment, never the only live client environment.</li><li>Add a temporary incorrect expected value; open a PR and capture the failed test check blocking merge.</li><li>To show the deployment job being skipped by <code>needs: test</code>, run a non-production workflow/environment with the same test→deploy dependency chain. A failed PR test alone does not demonstrate a skipped production deploy because the production deploy is triggered only by a push to <code>main</code>.</li><li>Revert the temporary test and confirm checks pass before closing the rehearsal.</li></ol>
+      <h3>Optional failure demonstration (use an isolated release rehearsal)</h3>
+      <ol><li>Do not use the production branch or live VM for a failure experiment.</li><li>On a rehearsal branch, temporarily add an incorrect expected value. Open a rehearsal PR targeting <code>main</code>; <code>test.yml</code> should fail and the required check should block a normal merge.</li><li>To show the deploy job skipped by <code>needs: test</code>, use a non-production rehearsal workflow/environment configured with the same test→deploy dependency. The production <code>deploy.yml</code> is triggered by a push to <code>main</code>, which normally follows a passing release PR, so do not merge a failing change into production merely to manufacture this demonstration.</li><li>Revert the temporary test and confirm the release PR checks pass before closing the rehearsal.</li></ol>
     </section>
 
     <section id="abinaya">
@@ -939,11 +940,11 @@ jobs:
       <p class="small">This deliberately runs only unauthenticated fmt/init/validate on PRs. The authenticated plan runs after a reviewed Terraform change reaches <code>main</code> and uses a dedicated <code>terraform-plan</code> GitHub Environment with a least-privilege Azure plan identity via OIDC (plus the backend permissions needed to read state/manage its lock). Configure its federated credential to trust only this repository and the intended branch/environment. It publishes the exact binary plan reviewed in the Actions log; treat that short-lived artifact as sensitive because plans can contain values, restrict access, and do not download/share it casually. The apply job uses a separate write-enabled identity and is held at the <code>terraform-apply</code> Environment approval gate; require an authorized infrastructure operator to approve after reviewing the plan-job log. It applies the same plan artifact rather than silently recalculating a different plan. Configure the remote backend before running either job; both jobs must initialize the exact same backend/key. Never commit <code>.tfstate</code>. Check GitHub plan support for required Environment reviewers.</p>
       <h3>GitHub checks and PR rules: exact operation order</h3>
       <ol>
-        <li><strong>Initial bootstrap:</strong> Kamil first merges the lightweight <code>pr-check.yml</code> by push validation plus manual PR review. Ishwa and Nisha then merge their already-generated app files. After Kamil inspects the actual app, he writes and verifies the real test suite, then adds <code>test.yml</code>. This staged order avoids checks that require files or behavior that have not arrived yet.</li>
-        <li>Once each workflow is available in the base branch, every feature push runs the lightweight <code>pr-check.yml</code>. After the application and Kamil's suite are merged to <code>develop</code>, feature pushes and PRs targeting <code>develop</code>/<code>main</code> run the full <code>test.yml</code> suite. A push to <code>main</code> triggers <code>deploy.yml</code>, which repeats the tests before deployment. Do not require a status check before it has completed successfully at least once.</li>
-        <li>Wait until each required workflow check has run once. In repository Settings → Rules → Branch rules, protect <code>develop</code> and <code>main</code>; require PRs, one approval from someone other than the author, resolved conversations, and the exact successful checks shown by GitHub. Block force pushes and branch deletion.</li>
-        <li>Each contributor manually opens their own PR to <code>develop</code>. The <code>pull_request</code> test runs on GitHub's proposed merge commit, so it tests the feature together with the current develop branch. Do not merge until it passes.</li>
-        <li>When integrated features are ready, open a separate PR from <code>develop</code> to <code>main</code>. The same full suite runs again. Merge only after approval and passing checks.</li>
+        <li><strong>Initial bootstrap:</strong> Kamil first merges the lightweight <code>pr-check.yml</code> by push validation plus manual PR review. Ishwa and Nisha then merge their already-generated app files. After Kamil inspects the actual app, he writes and runs the full suite locally, then adds <code>test.yml</code> for the release PR to <code>main</code>. This staged order avoids checks that require files or behavior that have not arrived yet.</li>
+        <li>Once each workflow is available in the base branch, every feature push and feature PR runs the lightweight <code>pr-check.yml</code>. Terraform changes additionally receive the Terraform-specific validation configured in <code>terraform.yml</code>. Full browser tests are intentionally limited to PRs targeting <code>main</code> and the test job in <code>deploy.yml</code> after a push to <code>main</code>. Do not require a status check before it has completed successfully at least once.</li>
+        <li>Wait until each required workflow check has run once. In repository Settings → Rules → Branch rules, protect <code>develop</code> and <code>main</code>; require PRs and one approval from someone other than the author. Require the lightweight PR check on <code>develop</code>; require the lightweight PR check and successful <code>test.yml</code> release check on <code>main</code>. Also require resolved conversations and block force pushes and branch deletion.</li>
+        <li>Each contributor manually opens their own PR to <code>develop</code>. The lightweight <code>pr-check.yml</code> validates changed lines, then another teammate reviews the work. For Terraform changes, <code>terraform.yml</code> runs its matching validation. Do not expect the full Playwright suite on these feature PRs.</li>
+        <li>When integrated features are ready, open a separate PR from <code>develop</code> to <code>main</code>. The full <code>test.yml</code> suite runs on GitHub's proposed merge commit. Merge only after tests pass and an independent reviewer approves.</li>
         <li>The push to <code>main</code> starts <code>deploy.yml</code>, which runs tests again and only deploys through a job with <code>needs: test</code>. Terraform apply has its own protected approval environment; it is not part of routine application deployment.</li>
       </ol>
       <div class="notice warning"><strong>Setup note:</strong> don't require a named status check until it has appeared at least once in GitHub. Initially require PRs and reviews, then select the exact check names once the first workflow run finishes. Do not temporarily push directly to main to make Actions run.</div>
