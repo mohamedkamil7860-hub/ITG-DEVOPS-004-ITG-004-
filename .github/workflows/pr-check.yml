@@ -1,0 +1,23 @@
+name: PR validation
+on:
+  push:
+    branches: ["feature/**"]
+  pull_request:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  repository-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check changed lines for whitespace errors
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git diff --check "origin/$GITHUB_BASE_REF...$GITHUB_SHA"
+          else
+            git diff --check "$GITHUB_SHA^" "$GITHUB_SHA"
+          fi
+ 
