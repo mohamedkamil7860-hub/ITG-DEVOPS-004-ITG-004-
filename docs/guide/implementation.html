@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Implementation | ITG-DEVOPS-004</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="index.html">ITG-DEVOPS-004 <span>Delivery Guide</span></a><nav aria-label="Main navigation"><a href="index.html">Overview</a><a href="workflow.html">Workflow</a><a href="members.html">Team guide</a><a aria-current="page" href="implementation.html">Implementation</a></nav></header>
+  <main class="container">
+    <p class="eyebrow">M3–M5 starter code</p><h1>Implementation examples</h1>
+    <p class="lead">These examples are starting points, not a substitute for agreeing the actual app runtime, Azure credentials, state backend, VM access, and deployment artifact. Review and test before using them.</p>
+    <section class="notice warning"><strong>Security:</strong> Do not commit credentials, private SSH keys, Terraform state, or production secrets. Restrict SSH to trusted access. Use a protected GitHub Environment and preferably Azure OIDC plus remote Terraform state for a real deployment.</section>
+
+    <section class="code-section"><h2>M3 · <code>.github/workflows/pr-check.yml</code></h2><p>Runs on feature branch pushes and PR updates. Add actual lint/build commands after M1/M2 confirm their app structure.</p><pre><code>name: PR checks
+
+on:
+  push:
+    branches-ignore: [main, develop]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-check:
+    name: pr-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check whitespace errors
+        run: git diff --check
+      - name: Verify DevOps structure
+        run: |
+          test -d .github/workflows
+          test -d infra/terraform
+          test -d deployment</code></pre></section>
+
+    <section class="code-section"><h2>M3 · <code>.github/workflows/test.yml</code></h2><p>Assumes a Node app at repository root with committed <code>package-lock.json</code> and a real <code>npm test</code> script. Adjust if the application team chooses another runtime or app subdirectory.</p><pre><code>name: Application tests
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run application tests
+        run: npm test</code></pre><p class="small-note">M1/M2 supply application tests; Kamil makes the workflow run them. A file named <code>script.test.js</code> is not enough unless the configured test framework discovers it and exits non-zero on failure.</p></section>
+
+    <section class="code-section"><h2>M4 · Terraform file structure</h2><p>Put Terraform under <code>infra/terraform/</code>. Run formatting, init, validation, and plan in development/PR; apply only after approved review from the protected main workflow.</p><h3><code>provider.tf</code></h3><pre><code>terraform {
+  required_version = ">= 1.6.0"
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~&gt; 4.0"
+    }
+  }
+}
+
+provider "azurerm" {
+  features {}
+  subscription_id = var.subscription_id
+}</code></pre><h3><code>variables.tf</code></h3><pre><code>variable "subscription_id" {
+  description = "Azure subscription ID; provide securely, not in source."
+  type        = string
+  sensitive   = true
+}
+
+variable "location" {
+  type    = string
+  default = "eastus"
+}
+
+variable "name_prefix" {
+  type    = string
+  default = "itgassetdemo"
+}
+
+variable "ssh_allowed_cidr" {
+  description = "Trusted public IP CIDR allowed to SSH; do not use 0.0.0.0/0."
+  type        = string
+}
+
+variable "ssh_public_key" {
+  description = "Public key only. Never pass a private key."
+  type        = string
+  sensitive   = true
+}</code></pre><h3>Local validation commands</h3><pre><code>cd infra/terraform
+terraform fmt -check -recursive
+terraform init
+terraform validate
+terraform plan</code></pre><p class="small-note">Abinaya adds reviewed resource definitions for resource group, VNet/subnet, restrictive NSG, public IP/NIC, and Linux VM. Confirm Azure provider schema, quota, budget, SSH policy, and plan before apply. Add a secured remote state backend before team/production use.</p></section>
+
+    <section class="code-section"><h2>M4 · Terraform PR validation example</h2><p>Minimal validation workflow. A real plan needs approved Azure authentication and values; do not expose secrets in plan output. Apply belongs in a separately protected main-branch/environment job.</p><pre><code>name: Terraform validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: terraform-validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.6.6
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate</code></pre><p class="small-note">For full PR plan and main apply, configure secure remote state, Azure OIDC or protected credentials, environment reviewers, and exact change detection. Do not run <code>apply</code> from an arbitrary feature branch.</p></section>
+
+    <section class="code-section"><h2>M5 · Nginx reverse proxy example</h2><p>Example assumes the application listens on localhost port 3000 and implements <code>/health</code>. Change these to match M1/M2's actual app. Nginx and Apache should not compete for the same public port.</p><pre><code>server {
+    listen 80;
+    server_name _;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:3000/health;
+        access_log off;
+    }
+}</code></pre><p class="small-note">Use TLS for a real public service. Install Apache only if the agreed architecture needs it; Nginx alone can serve as the reverse proxy.</p></section>
+
+    <section class="code-section"><h2>M3 + M5 · Production test-before-deploy gate</h2><p>The required dependency is <code>needs: test</code>. This example assumes root-level Node/npm and a deployment script maintained by Mano.</p><pre><code>name: Production deployment
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    name: deploy
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy and health-check
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          RELEASE_ID: ${{ github.sha }}
+        run: bash deployment/deploy.sh</code></pre><p class="small-note">Store deployment secrets in the protected GitHub Environment, not in this file. Configure known hosts safely. The script must deploy a versioned release, check health, and restore the previous good release if unhealthy.</p></section>
+
+    <section><h2>Deployment and rollback contract</h2><div class="notice"><p><strong>Mano's script should:</strong> receive a commit/artifact release ID → upload/build the agreed artifact → preserve the current release → switch to the new release → restart the application service → call the health endpoint → return success only when healthy.</p><p><strong>If health fails:</strong> switch back to the previous known-good release → restart the service → check health again → fail the workflow while reporting recovery status. Keep at least one previous release until the new release is verified.</p></div><p>Exact shell commands depend on the app runtime, process manager, and artifact strategy; agree those with M1/M2 instead of copying a deployment command that may not fit the project.</p></section>
+
+    <section><h2>Demonstrate the two requirements separately</h2><ol><li><strong>Test gate:</strong> introduce a controlled defect in a safe test branch. Show tests failing and deploy skipped because it needs the test job.</li><li><strong>Rollback:</strong> deploy a controlled faulty version to a test environment, fail the health check, restore the prior stable release, and verify recovery. Never deliberately break production for a demo.</li></ol></section>
+    <div class="actions"><a class="button" href="members.html">Back to member steps</a><a class="button button-secondary" href="index.html">Overview</a></div>
+  </main>
+  <footer><span>ITG-DEVOPS-004 · Team implementation guide</span><a href="workflow.html">Workflow</a></footer>
+</body>
+</html>

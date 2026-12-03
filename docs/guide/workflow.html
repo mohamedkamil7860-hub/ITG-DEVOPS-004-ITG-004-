@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workflow | ITG-DEVOPS-004</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="index.html">ITG-DEVOPS-004 <span>Delivery Guide</span></a><nav aria-label="Main navigation"><a href="index.html">Overview</a><a aria-current="page" href="workflow.html">Workflow</a><a href="members.html">Team guide</a><a href="implementation.html">Implementation</a></nav></header>
+  <main class="container">
+    <p class="eyebrow">End-to-end flow</p><h1>How work moves to production</h1>
+    <p class="lead">Application and infrastructure changes are developed concurrently, but shared-environment integration and production deployment wait for their prerequisites.</p>
+    <section class="flow">
+      <article class="flow-step"><span class="step-tag">Foundation · M3 / Kamil</span><h2>1. Prepare repository</h2><p>Create <code>develop</code>, add workflows, agree runtime/test/deploy contracts, then enable branch protection after checks have run at least once.</p></article>
+      <article class="flow-step"><span class="step-tag">Parallel · M1–M5</span><h2>2. Develop separately</h2><p>M1 and M2 push application feature branches. M4 works on Terraform. M5 prepares repeatable server/deployment configuration. No one needs to wait for another team member to begin.</p></article>
+      <article class="flow-step"><span class="step-tag">Every feature push</span><h2>3. Run basic checks</h2><p><code>pr-check.yml</code> runs whitespace and agreed structure, formatting, lint, or build checks. A failure means fix and push again.</p></article>
+      <article class="flow-step"><span class="step-tag">PR → develop</span><h2>4. Test and review</h2><p><code>test.yml</code> runs application tests for registration, allocation, return, status, duplicate prevention, and persistence. A reviewer approves only when checks pass.</p></article>
+      <article class="flow-step"><span class="step-tag">Infrastructure · M4</span><h2>5. Provision deliberately</h2><p>Terraform formatting, initialization, validation, and plan run during development/PR. Review the plan. Apply only after approval through a protected process. Provision the test VM before deploying the integrated app there.</p></article>
+      <article class="flow-step"><span class="step-tag">Server · M5</span><h2>6. Configure the VM</h2><p>After M4 provisions the VM and provides secure access, M5 configures the agreed runtime and reverse proxy, health endpoint, logging, and release directories. Make configuration repeatable.</p></article>
+      <article class="flow-step"><span class="step-tag">Integration</span><h2>7. Merge to develop</h2><p>Merge approved PRs into <code>develop</code>; run integrated tests. Test deployment can happen when the test VM and server are ready. A merge to <code>develop</code> does not deploy to production.</p></article>
+      <article class="flow-step"><span class="step-tag">Release · develop → main</span><h2>8. Review production promotion</h2><p>Open a PR from <code>develop</code> to <code>main</code>. Require review and checks. Merging to <code>main</code> starts the production workflow.</p></article>
+      <article class="flow-step"><span class="step-tag">Automated gate</span><h2>9. Test, then deploy</h2><p>The workflow tests first. The deploy job must declare <code>needs: test</code>, so a failed test skips deployment. If Terraform files changed, run the separately protected infrastructure workflow; otherwise do not re-apply infrastructure for an app-only release.</p></article>
+      <article class="flow-step"><span class="step-tag">Health & recovery</span><h2>10. Verify or roll back</h2><p>Deploy the application, restart/reload the appropriate service, and run a health check. On failure, restore the previous known-good release and verify recovery. Tag a release only after successful verification.</p></article>
+    </section>
+
+    <section><h2>Triggers and outcomes</h2><div class="table-wrap"><table><thead><tr><th>Event</th><th>Automatic action</th><th>Does it deploy production?</th></tr></thead><tbody>
+      <tr><td>Push to feature branch</td><td>Basic PR checks</td><td>No</td></tr>
+      <tr><td>PR to develop</td><td>Application tests + required review</td><td>No</td></tr>
+      <tr><td>Merge to develop</td><td>Integration tests; optionally test-environment deploy when ready</td><td>No</td></tr>
+      <tr><td>PR develop → main</td><td>Required checks + production review</td><td>No, not until merge</td></tr>
+      <tr><td>Merge to main</td><td>Tests; deploy only after tests pass; health check/rollback</td><td>Yes, if all gates pass</td></tr>
+      <tr><td>Terraform change merged to main</td><td>Protected Terraform apply workflow</td><td>Infrastructure only; not a substitute for app deploy</td></tr>
+    </tbody></table></div></section>
+    <section class="notice"><strong>Real-world principle:</strong> Terraform creates/updates infrastructure; server configuration prepares that infrastructure; application deployment releases app code. Run each when its inputs change. Do not rebuild the VM or reinstall Nginx for every normal application release.</section>
+    <div class="actions"><a class="button" href="members.html">Next: member-by-member steps</a><a class="button button-secondary" href="index.html">Back to overview</a></div>
+  </main>
+  <footer><span>ITG-DEVOPS-004 · Team implementation guide</span><a href="index.html">Overview</a></footer>
+</body>
+</html>

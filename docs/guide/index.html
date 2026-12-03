@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Presentation-ready IT asset portal delivery workflow and team guide.">
+  <title>ITG-DEVOPS-004 | Delivery Guide</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">ITG-DEVOPS-004 <span>Delivery Guide</span></a>
+    <nav aria-label="Main navigation">
+      <a aria-current="page" href="index.html">Overview</a>
+      <a href="workflow.html">Workflow</a>
+      <a href="members.html">Team guide</a>
+      <a href="implementation.html">Implementation</a>
+    </nav>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <p class="eyebrow">IT Asset Tracking and Allocation Portal</p>
+      <h1>From feature branch to a safe release</h1>
+      <p class="lead">A practical, presentation-ready guide for Ishwa, Nisha, Kamil, Abinaya, and Mano. Application and infrastructure work can happen in parallel; production release happens through reviewed, tested changes on <code>main</code>.</p>
+      <div class="actions"><a class="button" href="workflow.html">View end-to-end workflow</a><a class="button button-secondary" href="members.html">See each member’s steps</a></div>
+    </section>
+
+    <section class="notice"><strong>Repository:</strong> <a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-">mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-</a><br><strong>Branch model:</strong> short-lived feature branches → <code>develop</code> → <code>main</code>.</section>
+
+    <section>
+      <h2>At a glance</h2>
+      <div class="cards">
+        <article class="card"><span class="number">01</span><h3>Build in parallel</h3><p>Ishwa and Nisha develop application features. Abinaya develops Terraform. Mano prepares server and deployment work. They do not need to wait for each other to start.</p></article>
+        <article class="card"><span class="number">02</span><h3>Check every change</h3><p>Feature pushes get basic checks. Pull requests into <code>develop</code> run application tests and receive review before merging.</p></article>
+        <article class="card"><span class="number">03</span><h3>Gate production</h3><p>A merge to <code>main</code> starts release automation. Tests must pass before deployment; a health check decides success or rollback.</p></article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Who owns what?</h2>
+      <div class="table-wrap"><table><thead><tr><th>Member</th><th>Person</th><th>Ownership</th></tr></thead><tbody>
+        <tr><td>M1</td><td>Ishwa</td><td>Application source: registration, search, asset list/dashboard, IDs, categories.</td></tr>
+        <tr><td>M2</td><td>Nisha</td><td>Application source: allocation, return, status, employee mapping, duplicate prevention.</td></tr>
+        <tr><td>M3</td><td>Kamil</td><td>GitHub, branch rules, CI/CD workflows, test integration, PR review coordination.</td></tr>
+        <tr><td>M4</td><td>Abinaya</td><td>Terraform and Azure infrastructure provisioning.</td></tr>
+        <tr><td>M5</td><td>Mano</td><td>VM/server configuration, Nginx/Apache as agreed, deployments, releases, rollback.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section class="notice warning"><strong>Important:</strong> The workflow examples assume a Node.js app at the repository root with <code>npm ci</code> and <code>npm test</code>. Ishwa and Nisha must confirm the actual runtime, app directory, test command, start command, and health endpoint with Kamil and Mano before CI/deployment is treated as ready. Terraform needs valid Azure credentials, reviewed plans, protected state, and a cost check before apply.</section>
+
+    <section class="link-grid">
+      <a class="link-card" href="workflow.html"><strong>01 · Workflow</strong><span>Understand what runs on pushes, PRs, and merges.</span></a>
+      <a class="link-card" href="members.html"><strong>02 · Member steps</strong><span>Follow the assigned checklist for each of the five members.</span></a>
+      <a class="link-card" href="implementation.html"><strong>03 · Code examples</strong><span>Starter GitHub Actions, Terraform, Nginx, and deployment guidance for M3–M5.</span></a>
+    </section>
+  </main>
+  <footer><span>ITG-DEVOPS-004 · Team implementation guide</span><a href="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-">GitHub repository</a></footer>
+</body>
+</html>
