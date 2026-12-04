@@ -1,95 +1,140 @@
+
 name: ITG-004 Test and Deploy
- 
+
 on:
   push:
     branches:
       - main
- 
+
 permissions:
   contents: read
- 
+
 concurrency:
-  group: pages-production
+  group: azure-production
   cancel-in-progress: false
- 
+
 jobs:
   test:
     name: Test and Build
     runs-on: ubuntu-latest
- 
+
     defaults:
       run:
         working-directory: tests
- 
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
- 
+
       - name: Set Up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/package-lock.json
- 
+
       - name: Install Dependencies
         run: npm ci
- 
+
       - name: Install Playwright
         run: npx playwright install --with-deps chromium
- 
+
       - name: Run Playwright Tests
         run: npm test
- 
+
       - name: Build Static Website
         working-directory: .
         run: |
           mkdir -p dist
           cp -R app/. dist/
- 
+
       - name: Verify Build
         working-directory: .
         run: |
           test -f dist/index.html
           test -f dist/styles.css
           test -f dist/app.js
- 
+
       - name: Upload Build Output
         uses: actions/upload-artifact@v4
         with:
-          name: itg004-pages-build
+          name: itg004-azure-build
           path: dist/
- 
+
   deploy:
-    name: Deploy to GitHub Pages
+    name: Deploy to Azure VM
     needs: test
- 
     runs-on: ubuntu-latest
- 
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
- 
+
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
- 
+      name: production
+
     steps:
       - name: Download Build Output
         uses: actions/download-artifact@v4
         with:
-          name: itg004-pages-build
+          name: itg004-azure-build
           path: dist/
- 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
- 
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist/
- 
-      - name: Deploy Website
-        id: deployment
-        uses: actions/deploy-pages@v4
+
+      - name: Configure SSH
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
+          AZURE_VM_KNOWN_HOSTS: ${{ secrets.AZURE_VM_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$AZURE_VM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          printf '%s\n' "$AZURE_VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+          ssh-keygen -F "$AZURE_VM_HOST" -f ~/.ssh/known_hosts
+
+      - name: Prepare Remote Directory
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 \
+            "$AZURE_VM_USER@$AZURE_VM_HOST" \
+            "mkdir -p /tmp/itg004-release"
+
+      - name: Copy Website to Azure VM
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/id_ed25519" \
+            dist/ \
+            "$AZURE_VM_USER@$AZURE_VM_HOST:/tmp/itg004-release/"
+
+      - name: Deploy Website and Reload Services
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 \
+            "$AZURE_VM_USER@$AZURE_VM_HOST" << 'EOF'
+              set -e
+
+              sudo -n rsync -a --delete \
+                /tmp/itg004-release/ \
+                /var/www/html/
+
+              sudo -n chown -R www-data:www-data /var/www/html
+              sudo -n chmod -R 755 /var/www/html
+
+              sudo -n apache2ctl configtest
+              sudo -n nginx -t
+
+              sudo -n systemctl reload apache2
+              sudo -n systemctl reload nginx
+
+              curl -fsS http://127.0.0.1/ > /dev/null
+
+              echo "ITG-004 deployment completed successfully."
+          EOF
