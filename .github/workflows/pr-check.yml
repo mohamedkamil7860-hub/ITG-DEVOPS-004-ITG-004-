@@ -1,11 +1,18 @@
+
 name: PR validation
+
 on:
   push:
-    branches: ["feature/**"]
+    branches:
+      - "feature/**"
   pull_request:
-    branches: [develop, main]
+    branches:
+      - develop
+      - main
+
 permissions:
   contents: read
+
 jobs:
   repository-check:
     runs-on: ubuntu-latest
