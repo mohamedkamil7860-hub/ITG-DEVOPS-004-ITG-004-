@@ -6,7 +6,6 @@
   const TYPE_PREFIX = { Laptop: "LAP", Desktop: "DSK", Monitor: "MON", Other: "OTH" };
   const TYPES = Object.keys(TYPE_PREFIX);
   const STATUSES = ["Available", "Allocated", "Under Maintenance", "Retired"];
-
   function createStore(storage) {
     let assets = [];
 
