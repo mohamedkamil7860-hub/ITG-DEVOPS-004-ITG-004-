@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: azure-production
+  group: production-deployment
   cancel-in-progress: false
 
 jobs:
@@ -58,10 +58,43 @@ jobs:
       - name: Upload Build Output
         uses: actions/upload-artifact@v4
         with:
-          name: itg004-azure-build
+          name: itg004-build
           path: dist/
 
-  deploy:
+  deploy-github-pages:
+    name: Deploy to GitHub Pages
+    needs: test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download Build Output
+        uses: actions/download-artifact@v4
+        with:
+          name: itg004-build
+          path: dist/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+
+      - name: Deploy Website
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-azure:
     name: Deploy to Azure VM
     needs: test
     runs-on: ubuntu-latest
@@ -73,7 +106,7 @@ jobs:
       - name: Download Build Output
         uses: actions/download-artifact@v4
         with:
-          name: itg004-azure-build
+          name: itg004-build
           path: dist/
 
       - name: Configure SSH
@@ -112,7 +145,7 @@ jobs:
             dist/ \
             "$AZURE_VM_USER@$AZURE_VM_HOST:/tmp/itg004-release/"
 
-      - name: Deploy Website and Reload Services
+      - name: Deploy Website
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
@@ -136,5 +169,5 @@ jobs:
 
               curl -fsS http://127.0.0.1/ > /dev/null
 
-              echo "ITG-004 deployment completed successfully."
+              echo "Azure deployment completed successfully."
           EOF
