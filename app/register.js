@@ -6,7 +6,6 @@
   function syncCards() {
     $$(".cat-pick").forEach((c) => c.classList.toggle("selected", c.dataset.type === $("#assetType").value));
   }
-
   function updatePreview() {
     const type = $("#assetType").value;
     $("#assetId").value = store.generateId(type);
