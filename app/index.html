@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/theme.js"></script>
+  <title>ITTechGenie | Home</title>
+</head>
+<body data-page="home">
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="chip">IT Asset Tracking &amp; Allocation Portal</span>
+        <h1 class="hero-title">Know every <span class="gradient-text">laptop, desktop &amp; monitor</span> — and who holds it.</h1>
+        <p class="hero-sub">Register assets, allocate them to employees, prevent double allocation and get instant reports. No more messy spreadsheets.</p>
+        <div class="hero-cta">
+          <a class="btn primary" href="dashboard.html"><span data-icon="grid" data-size="16"></span>Open Dashboard</a>
+          <a class="btn ghost" href="register.html"><span data-icon="plusbox" data-size="16"></span>Register Asset</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="float-card glass fc1"><span class="fc-ico" data-icon="laptop" data-size="26"></span><div><strong>LAP-0001</strong><small>Allocated · Priya</small></div></div>
+        <div class="float-card glass fc2"><span class="fc-ico" data-icon="desktop" data-size="26"></span><div><strong>DSK-0004</strong><small>Available</small></div></div>
+        <div class="float-card glass fc3"><span class="fc-ico" data-icon="monitor" data-size="26"></span><div><strong>MON-0002</strong><small>Under Maintenance</small></div></div>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <article class="stat-card glass hover-card" style="--accent:#6366f1"><span class="stat-icon" data-icon="layers" data-size="22"></span><h3 id="homeTotal">0</h3><p>Total Assets</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#10b981"><span class="stat-icon" data-icon="check" data-size="22"></span><h3 id="homeAvailable">0</h3><p>Available</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#3b82f6"><span class="stat-icon" data-icon="user" data-size="22"></span><h3 id="homeAllocated">0</h3><p>Allocated</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#f59e0b"><span class="stat-icon" data-icon="wrench" data-size="22"></span><h3 id="homeMaintenance">0</h3><p>Under Maintenance</p></article>
+    </section>
+
+    <div class="section-head" data-reveal><h2>Everything in one portal</h2><p>Six modules, one shared data store.</p></div>
+    <section class="feature-grid">
+      <a class="feature glass hover-card" href="register.html" data-reveal><div class="ic" data-icon="plusbox" data-size="26"></div><h3>Asset Registration</h3><p>Auto-generated unique IDs for Laptop, Desktop, Monitor and Other.</p></a>
+      <a class="feature glass hover-card" href="dashboard.html" data-reveal><div class="ic" data-icon="grid" data-size="26"></div><h3>Searchable Dashboard</h3><p>Search, filter, sort, switch between table and card view, export CSV.</p></a>
+      <a class="feature glass hover-card" href="allocations.html" data-reveal><div class="ic" data-icon="swap" data-size="26"></div><h3>Allocation &amp; Return</h3><p>Employee-mapped allocation with duplicate-allocation prevention.</p></a>
+      <a class="feature glass hover-card" href="allocations.html" data-reveal><div class="ic" data-icon="wrench" data-size="26"></div><h3>Status Management</h3><p>Available, Allocated, Under Maintenance and Retired lifecycle rules.</p></a>
+      <a class="feature glass hover-card" href="reports.html" data-reveal><div class="ic" data-icon="chart" data-size="26"></div><h3>Reports</h3><p>Availability and allocation summaries with live charts.</p></a>
+      <a class="feature glass hover-card" href="activity.html" data-reveal><div class="ic" data-icon="clock" data-size="26"></div><h3>Audit Trail</h3><p>Every registration, allocation, return and status change is logged.</p></a>
+    </section>
+
+    <div class="section-head" data-reveal><h2>How it works</h2></div>
+    <section class="steps">
+      <div class="step glass hover-card" data-reveal><h3>Register</h3><p>Add the asset; an ID like <code>LAP-0001</code> is generated.</p></div>
+      <div class="step glass hover-card" data-reveal><h3>Allocate</h3><p>Assign it to an employee ID. Only available assets can be assigned.</p></div>
+      <div class="step glass hover-card" data-reveal><h3>Track</h3><p>Search the dashboard and follow the full history.</p></div>
+      <div class="step glass hover-card" data-reveal><h3>Return</h3><p>Return it and it becomes available for the next person.</p></div>
+    </section>
+
+    <div class="glass panel" data-reveal style="margin-top:40px">
+      <h2>Recent activity</h2>
+      <ul class="timeline" id="homeActivity"></ul>
+    </div>
+  </main>
+
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

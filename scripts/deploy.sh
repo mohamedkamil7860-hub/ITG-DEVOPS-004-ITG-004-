@@ -1,46 +1,54 @@
-#!/bin/bash
-set -euo pipefail
- 
-SOURCE_DIR="${1:?Usage: deploy.sh /path/to/uploaded/app}"
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SOURCE_DIR="${1:-}"
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Run this script with sudo."
+  exit 1
+fi
+
+if [[ -z "$SOURCE_DIR" || ! -d "$SOURCE_DIR" ]]; then
+  echo "Usage: sudo bash scripts/deploy.sh /absolute/path/to/app"
+  exit 1
+fi
+
+for required_file in index.html styles.css app.js; do
+  if [[ ! -f "$SOURCE_DIR/$required_file" ]]; then
+    echo "Required application file is missing: $required_file"
+    exit 1
+  fi
+done
+
 WEB_ROOT="/var/www/html"
 BACKUP_ROOT="/var/backups/itg004"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-BACKUP_DIR="$BACKUP_ROOT/$STAMP"
-LATEST_FILE="$BACKUP_ROOT/latest"
- 
-if [ ! -d "$SOURCE_DIR" ]; then
-  echo "Application source directory not found: $SOURCE_DIR" >&2
-  exit 2
-fi
- 
-mkdir -p "$BACKUP_DIR" "$BACKUP_ROOT"
-if [ -d "$WEB_ROOT" ]; then
-  cp -a "$WEB_ROOT/." "$BACKUP_DIR/"
-fi
- 
-restore_previous() {
-  echo "Restoring previous application files..."
-  find "$WEB_ROOT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-  cp -a "$BACKUP_DIR/." "$WEB_ROOT/"
-  chown -R azureuser:www-data "$WEB_ROOT"
-  find "$WEB_ROOT" -type d -exec chmod 2775 {} \;
-  find "$WEB_ROOT" -type f -exec chmod 0664 {} \;
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+STAGE_DIR="$(mktemp -d)"
+
+cleanup() {
+  rm -rf "$STAGE_DIR"
 }
- 
-if ! cp -a "$SOURCE_DIR/." "$WEB_ROOT/"; then
-  restore_previous
-  exit 1
+trap cleanup EXIT
+
+mkdir -p "$BACKUP_ROOT"
+rsync -a "$SOURCE_DIR/" "$STAGE_DIR/"
+
+if [[ -n "$(find "$WEB_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+  mkdir -p "$BACKUP_ROOT/$TIMESTAMP"
+  rsync -a "$WEB_ROOT/" "$BACKUP_ROOT/$TIMESTAMP/"
 fi
- 
-chown -R azureuser:www-data "$WEB_ROOT"
-find "$WEB_ROOT" -type d -exec chmod 2775 {} \;
-find "$WEB_ROOT" -type f -exec chmod 0664 {} \;
- 
-if ! /usr/local/sbin/itg004-health-check; then
-  restore_previous
-  echo "Deployment health check failed; previous files restored." >&2
-  exit 1
-fi
- 
-printf '%s\n' "$BACKUP_DIR" > "$LATEST_FILE"
-echo "Deployment completed. Backup: $BACKUP_DIR"
+
+rsync -a --delete "$STAGE_DIR/" "$WEB_ROOT/"
+chown -R www-data:www-data "$WEB_ROOT"
+find "$WEB_ROOT" -type d -exec chmod 755 {} \;
+find "$WEB_ROOT" -type f -exec chmod 644 {} \;
+
+apache2ctl configtest
+nginx -t
+systemctl reload apache2
+systemctl reload nginx
+
+bash "$(dirname "$0")/health-check.sh"
+
+echo "Application deployment completed."
+echo "Backup (if a previous site existed): $BACKUP_ROOT/$TIMESTAMP"
