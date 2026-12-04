@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/theme.js"></script>
+  <title>ITTechGenie | Activity</title>
+</head>
+<body data-page="activity">
+  <main class="container">
+    <div class="page-head"><h1>Activity Log</h1><p>Every registration, allocation, return and status change.</p></div>
+
+    <div class="glass panel">
+      <div class="toolbar">
+        <div class="search"><span data-icon="search" data-size="18"></span><input type="search" id="actSearch" placeholder="Search asset, employee, detail…" autocomplete="off" /></div>
+        <div class="filters">
+          <select id="actFilter">
+            <option value="All">All actions</option><option>Registered</option><option>Allocated</option>
+            <option>Returned</option><option>Status changed</option><option>Auto-returned</option>
+          </select>
+          <span class="chip" id="actCount">0</span>
+        </div>
+      </div>
+      <ul class="timeline" id="timeline"></ul>
+    </div>
+
+    <div class="glass panel">
+      <h2>Danger zone</h2>
+      <p class="muted" style="margin-bottom:14px">Removes all assets and history from this browser.</p>
+      <button class="btn danger" id="resetBtn"><span data-icon="trash" data-size="16"></span>Reset all data</button>
+    </div>
+  </main>
+
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/activity.js"></script>
+</body>
+</html>

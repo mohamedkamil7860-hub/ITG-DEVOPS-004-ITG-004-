@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/theme.js"></script>
+  <title>ITTechGenie | Allocations</title>
+</head>
+<body data-page="allocations">
+  <main class="container">
+    <div class="page-head"><h1>Allocations</h1><p>Allocate, return and manage asset status. An asset can only be held by one employee at a time.</p></div>
+
+    <div class="two-col">
+      <div class="glass panel hover-card">
+        <h2 class="h-ico"><span data-icon="swap" data-size="20"></span>Allocate asset</h2>
+        <form id="allocForm" novalidate>
+          <div class="form-grid">
+            <label>Asset ID *
+              <input type="text" id="allocAssetId" list="assetList" placeholder="e.g. LAP-0001" autocomplete="off" required />
+              <datalist id="assetList"></datalist>
+              <span class="hint" id="allocHint"></span>
+            </label>
+            <label>Employee ID * <input type="text" id="employeeId" placeholder="e.g. EMP1024" required /></label>
+            <label>Employee Name * <input type="text" id="employeeName" placeholder="e.g. Priya Sharma" required /></label>
+            <label>Department <input type="text" id="department" placeholder="e.g. Engineering" /></label>
+          </div>
+          <div class="form-actions"><button type="submit" class="btn primary"><span data-icon="userplus" data-size="16"></span>Allocate</button></div>
+        </form>
+      </div>
+
+      <div class="glass panel hover-card">
+        <h2 class="h-ico"><span data-icon="wrench" data-size="20"></span>Status management</h2>
+        <form id="statusForm" novalidate>
+          <div class="form-grid">
+            <label>Asset * <select id="statusAsset"></select></label>
+            <label>Current status <input type="text" id="currentStatus" readonly /></label>
+            <label>New status *
+              <select id="newStatus">
+                <option>Available</option><option>Under Maintenance</option><option>Retired</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted" style="margin-top:12px">Moving an allocated asset to maintenance or retired automatically returns it. Retired is final.</p>
+          <div class="form-actions"><button type="submit" class="btn primary"><span data-icon="check" data-size="16"></span>Update status</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="glass panel">
+      <div class="toolbar">
+        <h2>Currently allocated <span class="chip" id="allocCount">0</span></h2>
+        <div class="search"><span data-icon="search" data-size="18"></span><input type="search" id="employeeLookup" placeholder="Look up by employee ID, name or department" autocomplete="off" /></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Asset</th><th>Type</th><th>Model</th><th>Employee</th><th>Department</th><th class="right">Actions</th></tr></thead>
+          <tbody id="allocatedBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/allocations.js"></script>
+</body>
+</html>
