@@ -1,0 +1,62 @@
+
+name: ITG004 - Manual Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Reason for requesting rollback"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: rollback-azure-vm
+    runs-on: [self-hosted, linux, asset-deploy]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          install -m 700 -d ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/itg004_deploy
+          chmod 600 ~/.ssh/itg004_deploy
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Execute rollback
+        shell: bash
+        env:
+          VM_HOST: ${{ vars.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER }}
+          VM_PORT: ${{ vars.VM_PORT }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+
+          echo "Starting rollback on ${VM_HOST}"
+          echo "Reason: ${ROLLBACK_REASON}"
+
+          ssh \
+            -i ~/.ssh/itg004_deploy \
+            -p "${VM_PORT:-22}" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "${VM_USER}@${VM_HOST}" \
+            'sudo /bin/bash -s' < scripts/rollback.sh
+
+          echo "Rollback command completed successfully."
