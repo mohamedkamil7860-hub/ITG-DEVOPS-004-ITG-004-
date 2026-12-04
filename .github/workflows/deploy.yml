@@ -1,127 +1,95 @@
-
-name: ITG004 - Deploy Main
-
+name: ITG-004 Test and Deploy
+ 
 on:
   push:
     branches:
       - main
-
+ 
 permissions:
   contents: read
-
+ 
 concurrency:
-  group: itg004-production-deploy
+  group: pages-production
   cancel-in-progress: false
-
+ 
 jobs:
-  deploy:
-    name: deploy-to-azure-vm
-    runs-on: [self-hosted, linux, asset-deploy]
-
+  test:
+    name: Test and Build
+    runs-on: ubuntu-latest
+ 
+    defaults:
+      run:
+        working-directory: tests
+ 
     steps:
-      - name: Checkout main
+      - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Validate deployment files
-        shell: bash
+ 
+      - name: Set Up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+ 
+      - name: Install Dependencies
+        run: npm ci
+ 
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+ 
+      - name: Run Playwright Tests
+        run: npm test
+ 
+      - name: Build Static Website
+        working-directory: .
         run: |
-          set -euo pipefail
-
-          test -d app
-          test -f scripts/deploy.sh
-          test -f app/index.html
-
-          echo "Application files and deployment script are available."
-
-      - name: Prepare SSH
-        shell: bash
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          mkdir -p dist
+          cp -R app/. dist/
+ 
+      - name: Verify Build
+        working-directory: .
         run: |
-          set -euo pipefail
-
-          test -n "$SSH_PRIVATE_KEY"
-          test -n "$SSH_KNOWN_HOSTS"
-
-          install -m 700 -d "$HOME/.ssh"
-
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/itg004_deploy"
-          chmod 600 "$HOME/.ssh/itg004_deploy"
-
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/known_hosts"
-
-      - name: Verify SSH connection
-        shell: bash
-        env:
-          VM_HOST: ${{ vars.VM_HOST }}
-          VM_USER: ${{ vars.VM_USER }}
-          VM_PORT: ${{ vars.VM_PORT }}
-        run: |
-          set -euo pipefail
-
-          test -n "$VM_HOST"
-          test -n "$VM_USER"
-
-          ssh \
-            -i "$HOME/.ssh/itg004_deploy" \
-            -p "${VM_PORT:-22}" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            "$VM_USER@$VM_HOST" \
-            'echo "SSH connection successful."'
-
-      - name: Upload application and deployment script
-        shell: bash
-        env:
-          VM_HOST: ${{ vars.VM_HOST }}
-          VM_USER: ${{ vars.VM_USER }}
-          VM_PORT: ${{ vars.VM_PORT }}
-        run: |
-          set -euo pipefail
-
-          SSH_OPTIONS=(
-            -i "$HOME/.ssh/itg004_deploy"
-            -p "${VM_PORT:-22}"
-            -o BatchMode=yes
-            -o StrictHostKeyChecking=yes
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
-          )
-
-          ssh "${SSH_OPTIONS[@]}" "$VM_USER@$VM_HOST" \
-            'mkdir -p /tmp/itg004-release/app'
-
-          scp "${SSH_OPTIONS[@]}" -r app/. \
-            "$VM_USER@$VM_HOST:/tmp/itg004-release/app/"
-
-          scp "${SSH_OPTIONS[@]}" scripts/deploy.sh \
-            "$VM_USER@$VM_HOST:/tmp/itg004-release/deploy.sh"
-
-          echo "Application and deployment script uploaded."
-
-      - name: Deploy and verify
-        shell: bash
-        env:
-          VM_HOST: ${{ vars.VM_HOST }}
-          VM_USER: ${{ vars.VM_USER }}
-          VM_PORT: ${{ vars.VM_PORT }}
-        run: |
-          set -euo pipefail
-
-          ssh \
-            -i "$HOME/.ssh/itg004_deploy" \
-            -p "${VM_PORT:-22}" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            "$VM_USER@$VM_HOST" \
-            'chmod 0755 /tmp/itg004-release/deploy.sh &&
-             sudo /bin/bash /tmp/itg004-release/deploy.sh /tmp/itg004-release/app'
-
-      - name: Record deployed commit
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "Successfully deployed commit: $GITHUB_SHA"
+          test -f dist/index.html
+          test -f dist/styles.css
+          test -f dist/app.js
+ 
+      - name: Upload Build Output
+        uses: actions/upload-artifact@v4
+        with:
+          name: itg004-pages-build
+          path: dist/
+ 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+ 
+    runs-on: ubuntu-latest
+ 
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+ 
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+ 
+    steps:
+      - name: Download Build Output
+        uses: actions/download-artifact@v4
+        with:
+          name: itg004-pages-build
+          path: dist/
+ 
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+ 
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+ 
+      - name: Deploy Website
+        id: deployment
+        uses: actions/deploy-pages@v4
