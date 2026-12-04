@@ -4,7 +4,6 @@
   const SORTS = { newest: "Newest added", oldest: "Oldest added", id: "Asset ID", manufacturer: "Manufacturer", purchase: "Purchase date", status: "Status", employee: "Assigned to" };
   const state = { q: "", status: "All", type: "All", sort: "newest", page: 1, selected: null };
 
-  /* ---------- small helpers ---------- */
   const slug = (s) => s.toLowerCase().replace(/\s+/g, "-");
   const status = (s) => '<span class="status s-' + slug(s) + '"><i></i>' + esc(s) + "</span>";
   const who = (a) => a.employee ? esc(a.employee.name) + " <small>(" + esc(a.employee.id) + ")</small>" : '<span class="dash">—</span>';
