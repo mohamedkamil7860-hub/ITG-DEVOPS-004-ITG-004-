@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ITTechGenie | Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/theme.js"></script>
+</head>
+<body data-page="dashboard">
+  <main class="container">
+    <div class="page-head toolbar">
+      <div>
+        <h1>Asset Dashboard</h1>
+        <p>Select a summary to filter, choose a sort order, and open any asset card to allocate, return or change its status.</p>
+      </div>
+      <a class="btn primary" href="register.html"><span data-icon="plusbox" data-size="16"></span>Register asset</a>
+    </div>
+
+    <section class="kpi-strip glass" id="kpiStrip" aria-label="Asset summary. Select a card to filter the list.">
+      <button class="kpi active" data-status="All">
+        <span class="kpi-top"><span class="kpi-ico" data-icon="layers" data-size="16"></span><span class="kpi-label">Total assets</span></span>
+        <strong id="dsTotal">0</strong><span class="kpi-cap">Every registered asset</span><span class="kpi-bar"><span></span></span>
+      </button>
+      <button class="kpi" data-status="Available">
+        <span class="kpi-top"><span class="kpi-ico" data-icon="check" data-size="16"></span><span class="kpi-label">Available</span></span>
+        <strong id="dsAvailable">0</strong><span class="kpi-cap">Ready to allocate</span><span class="kpi-bar"><span></span></span>
+      </button>
+      <button class="kpi" data-status="Allocated">
+        <span class="kpi-top"><span class="kpi-ico" data-icon="user" data-size="16"></span><span class="kpi-label">Allocated</span></span>
+        <strong id="dsAllocated">0</strong><span class="kpi-cap">Assigned to employees</span><span class="kpi-bar"><span></span></span>
+      </button>
+      <button class="kpi" data-status="Under Maintenance">
+        <span class="kpi-top"><span class="kpi-ico" data-icon="wrench" data-size="16"></span><span class="kpi-label">Maintenance</span></span>
+        <strong id="dsMaintenance">0</strong><span class="kpi-cap">Temporarily unavailable</span><span class="kpi-bar"><span></span></span>
+      </button>
+      <button class="kpi" data-status="Retired">
+        <span class="kpi-top"><span class="kpi-ico" data-icon="archive" data-size="16"></span><span class="kpi-label">Retired</span></span>
+        <strong id="dsRetired">0</strong><span class="kpi-cap">Removed from service</span><span class="kpi-bar"><span></span></span>
+      </button>
+      <div class="kpi kpi-static">
+        <svg class="gauge" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="g-bg" cx="18" cy="18" r="15.915"></circle>
+          <circle class="g-fg" id="gaugeArc" cx="18" cy="18" r="15.915" stroke-dasharray="0 100" transform="rotate(-90 18 18)"></circle>
+        </svg>
+        <div><strong id="gaugeValue">0%</strong><span class="kpi-label">Utilisation</span><span class="kpi-cap">Allocated of usable assets</span></div>
+      </div>
+    </section>
+
+    <div class="glass panel">
+      <div class="toolbar">
+        <div class="search">
+          <span data-icon="search" data-size="18"></span>
+          <input type="search" id="searchInput" placeholder="Search by ID, type, model or employee" autocomplete="off" />
+          <button class="search-clear" id="searchClear" aria-label="Clear search" data-icon="x" data-size="14" hidden></button>
+          <kbd title="Press / to search">/</kbd>
+        </div>
+        <div class="filters">
+          <select id="sortSelect" aria-label="Sort assets">
+            <option value="newest">Newest added</option>
+            <option value="oldest">Oldest added</option>
+            <option value="id">Asset ID</option>
+            <option value="manufacturer">Manufacturer</option>
+            <option value="purchase">Purchase date</option>
+            <option value="status">Status</option>
+            <option value="employee">Assigned to</option>
+          </select>
+          <button class="btn ghost" id="exportBtn"><span data-icon="download" data-size="16"></span>Export CSV</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tabs" id="typeChips">
+          <button class="tab active" data-type="All"><span data-icon="layers" data-size="16"></span>All<em>0</em></button>
+          <button class="tab" data-type="Laptop"><span data-icon="laptop" data-size="16"></span>Laptop<em>0</em></button>
+          <button class="tab" data-type="Desktop"><span data-icon="desktop" data-size="16"></span>Desktop<em>0</em></button>
+          <button class="tab" data-type="Monitor"><span data-icon="monitor" data-size="16"></span>Monitor<em>0</em></button>
+          <button class="tab" data-type="Other"><span data-icon="keyboard" data-size="16"></span>Other<em>0</em></button>
+        </div>
+        <span class="muted" id="resultCount"></span>
+      </div>
+
+      <div class="active-filters" id="activeFilters" hidden></div>
+      <div id="cardView" class="card-grid"></div>
+      <div class="pager" id="pager"></div>
+    </div>
+  </main>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-scrim" data-drawer-close></div>
+    <div class="drawer-panel glass" role="dialog" aria-label="Asset details">
+      <div id="drawerBody"></div>
+    </div>
+  </aside>
+
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
