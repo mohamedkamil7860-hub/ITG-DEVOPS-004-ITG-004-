@@ -174,7 +174,6 @@
     return true;
   }
 
-  /* ---------- global listeners ---------- */
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-close]") || e.target.classList.contains("modal")) closeModals();
   });
