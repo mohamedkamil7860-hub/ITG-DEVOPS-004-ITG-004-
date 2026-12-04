@@ -1,0 +1,101 @@
+name: ITG-004 Pages Rollback
+ 
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Full Git commit SHA to restore"
+        required: true
+        type: string
+ 
+permissions:
+  contents: read
+ 
+jobs:
+  validate:
+    name: Validate Selected Version
+    runs-on: ubuntu-latest
+ 
+    steps:
+      - name: Validate Commit SHA Format
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          if ! [[ "$COMMIT_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Enter a valid 40-character commit SHA."
+            exit 1
+          fi
+ 
+  test:
+    name: Test Selected Version
+    needs: validate
+    runs-on: ubuntu-latest
+ 
+    steps:
+      - name: Checkout Selected Version
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+ 
+      - name: Set Up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+ 
+      - name: Install Dependencies
+        working-directory: tests
+        run: npm ci
+ 
+      - name: Install Playwright
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
+ 
+      - name: Run Tests
+        working-directory: tests
+        run: npm test
+ 
+      - name: Build Selected Version
+        run: |
+          mkdir -p dist
+          cp -R app/. dist/
+ 
+      - name: Upload Rollback Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: itg004-rollback-build
+          path: dist/
+ 
+  deploy:
+    name: Restore GitHub Pages Version
+    needs: test
+    runs-on: ubuntu-latest
+ 
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+ 
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+ 
+    steps:
+      - name: Download Rollback Build
+        uses: actions/download-artifact@v4
+        with:
+          name: itg004-rollback-build
+          path: dist/
+ 
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+ 
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+ 
+      - name: Deploy Restored Version
+        id: deployment
+        uses: actions/deploy-pages@v4

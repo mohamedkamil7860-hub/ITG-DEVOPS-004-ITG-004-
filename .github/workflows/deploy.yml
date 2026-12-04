@@ -1,0 +1,95 @@
+name: ITG-004 Test and Deploy
+ 
+on:
+  push:
+    branches:
+      - main
+ 
+permissions:
+  contents: read
+ 
+concurrency:
+  group: pages-production
+  cancel-in-progress: false
+ 
+jobs:
+  test:
+    name: Test and Build
+    runs-on: ubuntu-latest
+ 
+    defaults:
+      run:
+        working-directory: tests
+ 
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+ 
+      - name: Set Up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+ 
+      - name: Install Dependencies
+        run: npm ci
+ 
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+ 
+      - name: Run Playwright Tests
+        run: npm test
+ 
+      - name: Build Static Website
+        working-directory: .
+        run: |
+          mkdir -p dist
+          cp -R app/. dist/
+ 
+      - name: Verify Build
+        working-directory: .
+        run: |
+          test -f dist/index.html
+          test -f dist/styles.css
+          test -f dist/app.js
+ 
+      - name: Upload Build Output
+        uses: actions/upload-artifact@v4
+        with:
+          name: itg004-pages-build
+          path: dist/
+ 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+ 
+    runs-on: ubuntu-latest
+ 
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+ 
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+ 
+    steps:
+      - name: Download Build Output
+        uses: actions/download-artifact@v4
+        with:
+          name: itg004-pages-build
+          path: dist/
+ 
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+ 
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+ 
+      - name: Deploy Website
+        id: deployment
+        uses: actions/deploy-pages@v4
