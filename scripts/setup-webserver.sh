@@ -1,31 +1,47 @@
+
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
 LOG_FILE="/var/log/itg004-bootstrap.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
-echo "===== ITG-004 VM bootstrap started: $(date -Is) ====="
+echo "===== ITG-004 bootstrap started: $(date -Is) ====="
 
 if [[ "$EUID" -ne 0 ]]; then
-  echo "This bootstrap must run as root."
-  exit 1
+    echo "ERROR: Run this script as root."
+    exit 1
 fi
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[1/7] Updating Ubuntu package indexes..."
+# --------------------------------------------------
+# 1. Install required packages
+# --------------------------------------------------
+
+echo "[1/8] Installing Nginx, Apache, Git and rsync..."
+
 apt-get update
 
-echo "[2/7] Installing web-server and deployment packages..."
-apt-get install -y apache2 nginx git rsync curl
+apt-get install -y \
+    nginx \
+    apache2 \
+    git \
+    rsync \
+    curl
 
-echo "[3/7] Configuring Apache on loopback port 8080..."
+# --------------------------------------------------
+# 2. Configure Apache on localhost:8080
+# --------------------------------------------------
+
+echo "[2/8] Configuring Apache..."
+
 cat > /etc/apache2/ports.conf <<'EOF'
 Listen 127.0.0.1:8080
 EOF
 
 cat > /etc/apache2/sites-available/itg004.conf <<'EOF'
 <VirtualHost 127.0.0.1:8080>
+
     ServerName localhost
     DocumentRoot /var/www/html
 
@@ -37,22 +53,32 @@ cat > /etc/apache2/sites-available/itg004.conf <<'EOF'
 
     ErrorLog ${APACHE_LOG_DIR}/itg004-error.log
     CustomLog ${APACHE_LOG_DIR}/itg004-access.log combined
+
 </VirtualHost>
 EOF
 
 a2dissite 000-default.conf || true
 a2ensite itg004.conf
 
-echo "[4/7] Configuring Nginx as the public reverse proxy..."
+# --------------------------------------------------
+# 3. Configure Nginx reverse proxy
+# --------------------------------------------------
+
+echo "[3/8] Configuring Nginx..."
+
 cat > /etc/nginx/sites-available/itg004 <<'EOF'
 server {
+
     listen 80 default_server;
     listen [::]:80 default_server;
+
     server_name _;
 
     location / {
         proxy_pass http://127.0.0.1:8080;
+
         proxy_http_version 1.1;
+
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -62,32 +88,103 @@ server {
 EOF
 
 rm -f /etc/nginx/sites-enabled/default
-ln -sfn /etc/nginx/sites-available/itg004 /etc/nginx/sites-enabled/itg004
 
-echo "[5/7] Preparing the application and backup directories..."
-mkdir -p /var/www/html
-mkdir -p /var/backups/itg004
-if [[ ! -f /var/www/html/index.html ]]; then
-  cat > /var/www/html/index.html <<'EOF'
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>ITG-004 Server Ready</title></head>
-<body><h1>ITG-004 server is ready</h1><p>Application deployment is pending.</p></body>
-</html>
-EOF
+ln -sfn \
+    /etc/nginx/sites-available/itg004 \
+    /etc/nginx/sites-enabled/itg004
+
+# --------------------------------------------------
+# 4. Clone the GitHub develop branch
+# --------------------------------------------------
+
+echo "[4/8] Cloning ITG-004 repository..."
+
+APP_REPO="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-.git"
+APP_BRANCH="develop"
+APP_DIR="/opt/itg004"
+
+if [[ ! -d "$APP_DIR/.git" ]]; then
+
+    rm -rf "$APP_DIR"
+
+    git clone \
+        --branch "$APP_BRANCH" \
+        --single-branch \
+        "$APP_REPO" \
+        "$APP_DIR"
+
+else
+
+    git -C "$APP_DIR" fetch origin "$APP_BRANCH"
+
+    git -C "$APP_DIR" checkout "$APP_BRANCH"
+
+    git -C "$APP_DIR" reset --hard "origin/$APP_BRANCH"
+
 fi
+
+# --------------------------------------------------
+# 5. Verify application source
+# --------------------------------------------------
+
+echo "[5/8] Checking application files..."
+
+APP_SOURCE="$APP_DIR/app"
+
+if [[ ! -d "$APP_SOURCE" ]]; then
+    echo "ERROR: app directory not found."
+    exit 1
+fi
+
+if [[ ! -f "$APP_SOURCE/index.html" ]]; then
+    echo "ERROR: app/index.html not found."
+    exit 1
+fi
+
+# --------------------------------------------------
+# 6. Deploy application into Apache document root
+# --------------------------------------------------
+
+echo "[6/8] Deploying application..."
+
+mkdir -p /var/www/html
+
+rsync -a --delete "$APP_SOURCE/" /var/www/html/
+
 chown -R www-data:www-data /var/www/html
+
 find /var/www/html -type d -exec chmod 755 {} \;
 find /var/www/html -type f -exec chmod 644 {} \;
 
-echo "[6/7] Validating configurations..."
+# --------------------------------------------------
+# 7. Validate and start web servers
+# --------------------------------------------------
+
+echo "[7/8] Validating web-server configuration..."
+
 apache2ctl configtest
 nginx -t
 
-echo "[7/7] Enabling and starting services..."
 systemctl enable apache2 nginx
+
 systemctl restart apache2
 systemctl restart nginx
 
+# --------------------------------------------------
+# 8. Verify deployment and mark completion
+# --------------------------------------------------
+
+echo "[8/8] Checking deployed application..."
+
+curl --fail --silent --show-error \
+    http://127.0.0.1:8080/ >/dev/null
+
+curl --fail --silent --show-error \
+    http://127.0.0.1/ >/dev/null
+
 touch /var/lib/itg004-bootstrap-complete
-echo "===== ITG-004 VM bootstrap completed: $(date -Is) ====="
+
+echo "===== ITG-004 bootstrap completed: $(date -Is) ====="
+echo "Application branch: $APP_BRANCH"
+echo "Application source: $APP_SOURCE"
+echo "Website root: /var/www/html"
