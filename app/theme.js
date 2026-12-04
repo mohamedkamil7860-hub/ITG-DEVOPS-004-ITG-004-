@@ -1,4 +1,3 @@
-/* Loaded in <head> on every page so the saved theme is applied before the page paints. */
 (function () {
   var KEY = "ittechgenie.theme";
   var root = document.documentElement;
