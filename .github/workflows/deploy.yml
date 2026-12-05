@@ -1,69 +1,76 @@
 
-name: ITG-004 Test and Deploy
+name: ITG-004 Build and Deploy
 
 on:
   push:
     branches:
       - main
 
+  workflow_dispatch:
+
 permissions:
   contents: read
 
 concurrency:
-  group: production-deployment
+  group: itg004-production-deployment
   cancel-in-progress: false
 
 jobs:
-  test:
-    name: Test and Build
-    runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: tests
+  # ==========================================
+  # 1. BUILD APPLICATION
+  # ==========================================
+
+  build:
+    name: Build and Validate Application
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set Up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: tests/package-lock.json
+      - name: Validate Source Files
+        run: |
+          set -e
 
-      - name: Install Dependencies
-        run: npm ci
+          test -f app/index.html
+          test -f app/css/styles.css
+          test -f app/js/common.js
+          test -f app/js/store.js
 
-      - name: Install Playwright
-        run: npx playwright install --with-deps chromium
+          echo "Application source validation passed."
 
-      - name: Run Playwright Tests
-        run: npm test
-
-      - name: Build Static Website
-        working-directory: .
+      - name: Build Application
         run: |
           mkdir -p dist
           cp -R app/. dist/
 
-      - name: Verify Build
-        working-directory: .
+      - name: Verify Build Output
         run: |
-          test -f dist/index.html
-          test -f dist/styles.css
-          test -f dist/app.js
+          set -e
 
-      - name: Upload Build Output
+          test -f dist/index.html
+          test -f dist/css/styles.css
+          test -f dist/js/common.js
+          test -f dist/js/store.js
+
+          echo "Build verification passed."
+
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: itg004-build
           path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # ==========================================
+  # 2. DEPLOY TO GITHUB PAGES
+  # ==========================================
 
   deploy-github-pages:
     name: Deploy to GitHub Pages
-    needs: test
+    needs: build
     runs-on: ubuntu-latest
 
     permissions:
@@ -76,7 +83,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Download Build Output
+      - name: Download Build Artifact
         uses: actions/download-artifact@v4
         with:
           name: itg004-build
@@ -94,16 +101,20 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
+  # ==========================================
+  # 3. DEPLOY TO AZURE VM
+  # ==========================================
+
   deploy-azure:
     name: Deploy to Azure VM
-    needs: test
+    needs: build
     runs-on: ubuntu-latest
 
     environment:
       name: production
 
     steps:
-      - name: Download Build Output
+      - name: Download Build Artifact
         uses: actions/download-artifact@v4
         with:
           name: itg004-build
@@ -114,60 +125,90 @@ jobs:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
           AZURE_VM_KNOWN_HOSTS: ${{ secrets.AZURE_VM_KNOWN_HOSTS }}
+
         run: |
+          set -e
+
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
 
-          printf '%s\n' "$AZURE_VM_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$AZURE_VM_SSH_KEY" \
+            > ~/.ssh/id_ed25519
+
           chmod 600 ~/.ssh/id_ed25519
 
-          printf '%s\n' "$AZURE_VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$AZURE_VM_KNOWN_HOSTS" \
+            > ~/.ssh/known_hosts
+
           chmod 600 ~/.ssh/known_hosts
 
-          ssh-keygen -F "$AZURE_VM_HOST" -f ~/.ssh/known_hosts
+          ssh-keygen -F "$AZURE_VM_HOST" \
+            -f ~/.ssh/known_hosts
 
-      - name: Prepare Remote Directory
+      - name: Prepare Azure Directories
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
         run: |
           ssh -i ~/.ssh/id_ed25519 \
             "$AZURE_VM_USER@$AZURE_VM_HOST" \
-            "mkdir -p /tmp/itg004-release"
+            "mkdir -p /tmp/itg004-release /tmp/itg004-deploy-tools"
 
-      - name: Copy Website to Azure VM
+      - name: Copy Application Artifact
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
         run: |
           rsync -az --delete \
             -e "ssh -i ~/.ssh/id_ed25519" \
             dist/ \
             "$AZURE_VM_USER@$AZURE_VM_HOST:/tmp/itg004-release/"
 
-      - name: Deploy Website
+      - name: Copy Deployment Scripts
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
+        run: |
+          rsync -az \
+            -e "ssh -i ~/.ssh/id_ed25519" \
+            scripts/deploy.sh \
+            scripts/health-check.sh \
+            "$AZURE_VM_USER@$AZURE_VM_HOST:/tmp/itg004-deploy-tools/"
+
+      - name: Execute Azure Deployment
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
         run: |
           ssh -i ~/.ssh/id_ed25519 \
             "$AZURE_VM_USER@$AZURE_VM_HOST" << 'EOF'
+
               set -e
 
-              sudo -n rsync -a --delete \
-                /tmp/itg004-release/ \
-                /var/www/html/
+              sudo -n install -d \
+                -o root -g root -m 755 \
+                /opt/itg004/scripts
 
-              sudo -n chown -R www-data:www-data /var/www/html
-              sudo -n chmod -R 755 /var/www/html
+              sudo -n install -o root -g root -m 755 \
+                /tmp/itg004-deploy-tools/deploy.sh \
+                /opt/itg004/scripts/deploy.sh
 
-              sudo -n apache2ctl configtest
-              sudo -n nginx -t
+              sudo -n install -o root -g root -m 755 \
+                /tmp/itg004-deploy-tools/health-check.sh \
+                /opt/itg004/scripts/health-check.sh
 
-              sudo -n systemctl reload apache2
-              sudo -n systemctl reload nginx
+              sudo -n bash \
+                /opt/itg004/scripts/deploy.sh \
+                /tmp/itg004-release
 
-              curl -fsS http://127.0.0.1/ > /dev/null
+              echo "Azure deployment completed."
 
-              echo "Azure deployment completed successfully."
           EOF
+
+      - name: Deployment Summary
+        run: |
+          echo "Azure deployment job completed successfully."

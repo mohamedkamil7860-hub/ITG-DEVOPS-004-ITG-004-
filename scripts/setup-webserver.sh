@@ -1,39 +1,66 @@
-
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
 LOG_FILE="/var/log/itg004-bootstrap.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
-echo "===== ITG-004 bootstrap started: $(date -Is) ====="
+echo "===== ITG-004 VM setup started: $(date -Is) ====="
 
 if [[ "$EUID" -ne 0 ]]; then
-    echo "ERROR: Run this script as root."
+    echo "ERROR: This script must run as root."
     exit 1
 fi
 
 export DEBIAN_FRONTEND=noninteractive
 
-# --------------------------------------------------
-# 1. Install required packages
-# --------------------------------------------------
+# 1. Configure SSH access for all approved users/services
+echo "[1/8] Configuring SSH access..."
 
-echo "[1/8] Installing Nginx, Apache, Git and rsync..."
+VM_ADMIN_USER="azureuser"
+SSH_DIR="/home/${VM_ADMIN_USER}/.ssh"
+AUTHORIZED_KEYS="${SSH_DIR}/authorized_keys"
+
+if ! id "$VM_ADMIN_USER" >/dev/null 2>&1; then
+    echo "ERROR: User ${VM_ADMIN_USER} does not exist."
+    exit 1
+fi
+
+install -d -m 700 -o "$VM_ADMIN_USER" -g "$VM_ADMIN_USER" "$SSH_DIR"
+
+touch "$AUTHORIZED_KEYS"
+chown "$VM_ADMIN_USER:$VM_ADMIN_USER" "$AUTHORIZED_KEYS"
+chmod 600 "$AUTHORIZED_KEYS"
+
+SSH_PUBLIC_KEYS=(
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIInH2rQQr0NW6MAebfz4oZulw943z+L0jna9d6n9LICD itg004-azure-admin"
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKrOJ21s6TAAmsdjaG0cpMr/nPDADQJSFrGqtTechEJ3 mano-itg004"
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILzfrfriZmboHX5nIBzshKFqc7GpDu9zHC44J7XPTd8y itg-asset-portal-deploy"
+)
+
+for PUBLIC_KEY in "${SSH_PUBLIC_KEYS[@]}"; do
+    if ! grep -qxF "$PUBLIC_KEY" "$AUTHORIZED_KEYS"; then
+        echo "$PUBLIC_KEY" >> "$AUTHORIZED_KEYS"
+    fi
+done
+
+chown "$VM_ADMIN_USER:$VM_ADMIN_USER" "$AUTHORIZED_KEYS"
+chmod 600 "$AUTHORIZED_KEYS"
+
+echo "Configured SSH keys: ${#SSH_PUBLIC_KEYS[@]}"
+
+# 2. Install required packages
+echo "[2/8] Installing packages..."
 
 apt-get update
 
 apt-get install -y \
     nginx \
     apache2 \
-    git \
     rsync \
     curl
 
-# --------------------------------------------------
-# 2. Configure Apache on localhost:8080
-# --------------------------------------------------
-
-echo "[2/8] Configuring Apache..."
+# 3. Configure Apache on localhost:8080
+echo "[3/8] Configuring Apache..."
 
 cat > /etc/apache2/ports.conf <<'EOF'
 Listen 127.0.0.1:8080
@@ -41,7 +68,6 @@ EOF
 
 cat > /etc/apache2/sites-available/itg004.conf <<'EOF'
 <VirtualHost 127.0.0.1:8080>
-
     ServerName localhost
     DocumentRoot /var/www/html
 
@@ -53,22 +79,17 @@ cat > /etc/apache2/sites-available/itg004.conf <<'EOF'
 
     ErrorLog ${APACHE_LOG_DIR}/itg004-error.log
     CustomLog ${APACHE_LOG_DIR}/itg004-access.log combined
-
 </VirtualHost>
 EOF
 
 a2dissite 000-default.conf || true
 a2ensite itg004.conf
 
-# --------------------------------------------------
-# 3. Configure Nginx reverse proxy
-# --------------------------------------------------
-
-echo "[3/8] Configuring Nginx..."
+# 4. Configure Nginx reverse proxy
+echo "[4/8] Configuring Nginx..."
 
 cat > /etc/nginx/sites-available/itg004 <<'EOF'
 server {
-
     listen 80 default_server;
     listen [::]:80 default_server;
 
@@ -93,88 +114,48 @@ ln -sfn \
     /etc/nginx/sites-available/itg004 \
     /etc/nginx/sites-enabled/itg004
 
-# --------------------------------------------------
-# 4. Clone the GitHub develop branch
-# --------------------------------------------------
-
-echo "[4/8] Cloning ITG-004 repository..."
-
-APP_REPO="https://github.com/mohamedkamil7860-hub/ITG-DEVOPS-004-ITG-004-.git"
-APP_BRANCH="develop"
-APP_DIR="/opt/itg004"
-
-if [[ ! -d "$APP_DIR/.git" ]]; then
-
-    rm -rf "$APP_DIR"
-
-    git clone \
-        --branch "$APP_BRANCH" \
-        --single-branch \
-        "$APP_REPO" \
-        "$APP_DIR"
-
-else
-
-    git -C "$APP_DIR" fetch origin "$APP_BRANCH"
-
-    git -C "$APP_DIR" checkout "$APP_BRANCH"
-
-    git -C "$APP_DIR" reset --hard "origin/$APP_BRANCH"
-
-fi
-
-# --------------------------------------------------
-# 5. Verify application source
-# --------------------------------------------------
-
-echo "[5/8] Checking application files..."
-
-APP_SOURCE="$APP_DIR/app"
-
-if [[ ! -d "$APP_SOURCE" ]]; then
-    echo "ERROR: app directory not found."
-    exit 1
-fi
-
-if [[ ! -f "$APP_SOURCE/index.html" ]]; then
-    echo "ERROR: app/index.html not found."
-    exit 1
-fi
-
-# --------------------------------------------------
-# 6. Deploy application into Apache document root
-# --------------------------------------------------
-
-echo "[6/8] Deploying application..."
+# 5. Prepare the web root
+echo "[5/8] Preparing application directory..."
 
 mkdir -p /var/www/html
 
-rsync -a --delete "$APP_SOURCE/" /var/www/html/
+cat > /var/www/html/index.html <<'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ITG-004 Server</title>
+</head>
+<body>
+    <h1>ITG-004 Server Ready</h1>
+    <p>Waiting for application deployment through GitHub Actions.</p>
+</body>
+</html>
+EOF
 
 chown -R www-data:www-data /var/www/html
 
 find /var/www/html -type d -exec chmod 755 {} \;
 find /var/www/html -type f -exec chmod 644 {} \;
 
-# --------------------------------------------------
-# 7. Validate and start web servers
-# --------------------------------------------------
-
-echo "[7/8] Validating web-server configuration..."
+# 6. Validate configurations
+echo "[6/8] Validating configurations..."
 
 apache2ctl configtest
 nginx -t
 
-systemctl enable apache2 nginx
+# 7. Enable and start services
+echo "[7/8] Starting services..."
 
+systemctl enable apache2 nginx
 systemctl restart apache2
 systemctl restart nginx
 
-# --------------------------------------------------
-# 8. Verify deployment and mark completion
-# --------------------------------------------------
+systemctl is-active --quiet apache2
+systemctl is-active --quiet nginx
 
-echo "[8/8] Checking deployed application..."
+# 8. Verify server response
+echo "[8/8] Testing web server..."
 
 curl --fail --silent --show-error \
     http://127.0.0.1:8080/ >/dev/null
@@ -184,7 +165,8 @@ curl --fail --silent --show-error \
 
 touch /var/lib/itg004-bootstrap-complete
 
-echo "===== ITG-004 bootstrap completed: $(date -Is) ====="
-echo "Application branch: $APP_BRANCH"
-echo "Application source: $APP_SOURCE"
-echo "Website root: /var/www/html"
+echo "===== ITG-004 VM setup completed: $(date -Is) ====="
+echo "SSH: Three approved public keys configured"
+echo "Apache: 127.0.0.1:8080"
+echo "Nginx: port 80"
+echo "Document root: /var/www/html"
