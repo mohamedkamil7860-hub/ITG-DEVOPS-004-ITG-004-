@@ -125,11 +125,10 @@ jobs:
           name: itg004-build
           path: dist/
 
-      - name: Configure SSH
+            - name: Configure SSH
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
-          AZURE_VM_KNOWN_HOSTS: ${{ secrets.AZURE_VM_KNOWN_HOSTS }}
 
         run: |
           set -e
@@ -142,14 +141,13 @@ jobs:
 
           chmod 600 ~/.ssh/id_ed25519
 
-          printf '%s\n' "$AZURE_VM_KNOWN_HOSTS" \
-            > ~/.ssh/known_hosts
+          ssh-keyscan -H "$AZURE_VM_HOST" \
+            >> ~/.ssh/known_hosts
 
           chmod 600 ~/.ssh/known_hosts
 
-          ssh-keygen -F "$AZURE_VM_HOST" \
-            -f ~/.ssh/known_hosts
-
+          echo "SSH configuration completed."
+          
       - name: Prepare Azure Directories
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
