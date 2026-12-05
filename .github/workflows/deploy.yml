@@ -2,11 +2,13 @@
 name: ITG-004 Build and Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - Test Application
+    types:
+      - completed
     branches:
       - main
-
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,11 +25,14 @@ jobs:
 
   build:
     name: Build and Validate Application
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Tested Commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Validate Source Files
         run: |
