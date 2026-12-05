@@ -1,4 +1,3 @@
-
 name: ITG-004 Build and Deploy
 
 on:
@@ -125,7 +124,7 @@ jobs:
           name: itg004-build
           path: dist/
 
-            - name: Configure SSH
+      - name: Configure SSH
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
