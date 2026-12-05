@@ -1,0 +1,217 @@
+
+name: ITG-004 Build and Deploy
+
+on:
+  workflow_run:
+    workflows:
+      - Test Application
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itg004-production-deployment
+  cancel-in-progress: false
+
+jobs:
+
+  # ==========================================
+  # 1. BUILD APPLICATION
+  # ==========================================
+
+  build:
+    name: Build and Validate Application
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Validate Source Files
+        run: |
+          set -e
+
+          test -f app/index.html
+          test -f app/css/styles.css
+          test -f app/js/common.js
+          test -f app/js/store.js
+
+          echo "Application source validation passed."
+
+      - name: Build Application
+        run: |
+          mkdir -p dist
+          cp -R app/. dist/
+
+      - name: Verify Build Output
+        run: |
+          set -e
+
+          test -f dist/index.html
+          test -f dist/css/styles.css
+          test -f dist/js/common.js
+          test -f dist/js/store.js
+
+          echo "Build verification passed."
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: itg004-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # ==========================================
+  # 2. DEPLOY TO GITHUB PAGES
+  # ==========================================
+
+  deploy-github-pages:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download Build Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: itg004-build
+          path: dist/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+
+      - name: Deploy Website
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # ==========================================
+  # 3. DEPLOY TO AZURE VM
+  # ==========================================
+
+  deploy-azure:
+    name: Deploy to Azure VM
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: production
+
+    steps:
+      - name: Download Build Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: itg004-build
+          path: dist/
+
+            - name: Configure SSH
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
+
+        run: |
+          set -e
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$AZURE_VM_SSH_KEY" \
+            > ~/.ssh/id_ed25519
+
+          chmod 600 ~/.ssh/id_ed25519
+
+          ssh-keyscan -H "$AZURE_VM_HOST" \
+            >> ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/known_hosts
+
+          echo "SSH configuration completed."
+          
+      - name: Prepare Azure Directories
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
+        run: |
+          ssh -i ~/.ssh/id_ed25519 \
+            "$AZURE_VM_USER@$AZURE_VM_HOST" \
+            "mkdir -p /tmp/itg004-release /tmp/itg004-deploy-tools"
+
+      - name: Copy Application Artifact
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/id_ed25519" \
+            dist/ \
+            "$AZURE_VM_USER@$AZURE_VM_HOST:/tmp/itg004-release/"
+
+      - name: Copy Deployment Scripts
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
+        run: |
+          rsync -az \
+            -e "ssh -i ~/.ssh/id_ed25519" \
+            scripts/deploy.sh \
+            scripts/health-check.sh \
+            "$AZURE_VM_USER@$AZURE_VM_HOST:/tmp/itg004-deploy-tools/"
+
+      - name: Execute Azure Deployment
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+
+        run: |
+          ssh -i ~/.ssh/id_ed25519 \
+            "$AZURE_VM_USER@$AZURE_VM_HOST" << 'EOF'
+
+              set -e
+
+              sudo -n install -d \
+                -o root -g root -m 755 \
+                /opt/itg004/scripts
+
+              sudo -n install -o root -g root -m 755 \
+                /tmp/itg004-deploy-tools/deploy.sh \
+                /opt/itg004/scripts/deploy.sh
+
+              sudo -n install -o root -g root -m 755 \
+                /tmp/itg004-deploy-tools/health-check.sh \
+                /opt/itg004/scripts/health-check.sh
+
+              sudo -n bash \
+                /opt/itg004/scripts/deploy.sh \
+                /tmp/itg004-release
+
+              echo "Azure deployment completed."
+
+          EOF
+
+      - name: Deployment Summary
+        run: |
+          echo "Azure deployment job completed successfully."

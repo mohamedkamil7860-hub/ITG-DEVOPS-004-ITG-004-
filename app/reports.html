@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/theme.js"></script>
+  <title>ITTechGenie | Reports</title>
+</head>
+<body data-page="reports">
+  <main class="container">
+    <div class="page-head toolbar">
+      <div><h1>Reports</h1><p>Availability and allocation summaries.</p></div>
+      <div class="filters no-print">
+        <button class="btn ghost" id="exportBtn"><span data-icon="download" data-size="16"></span>Export CSV</button>
+        <button class="btn primary" id="printBtn"><span data-icon="printer" data-size="16"></span>Print report</button>
+      </div>
+    </div>
+
+    <section class="stats-grid">
+      <article class="stat-card glass hover-card" style="--accent:#7a5a38"><span class="stat-icon" data-icon="layers" data-size="22"></span><h3 id="rpTotal">0</h3><p>Total</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#7a5a38"><span class="stat-icon" data-icon="check" data-size="22"></span><h3 id="rpAvailable">0</h3><p>Available</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#7a5a38"><span class="stat-icon" data-icon="user" data-size="22"></span><h3 id="rpAllocated">0</h3><p>Allocated</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#7a5a38"><span class="stat-icon" data-icon="wrench" data-size="22"></span><h3 id="rpMaintenance">0</h3><p>Under Maintenance</p></article>
+      <article class="stat-card glass hover-card" style="--accent:#7a5a38"><span class="stat-icon" data-icon="archive" data-size="22"></span><h3 id="rpRetired">0</h3><p>Retired</p></article>
+    </section>
+
+    <div class="two-col">
+      <div class="glass panel hover-card">
+        <h2>Status distribution</h2>
+        <div class="donut-wrap">
+          <div class="donut" id="donut"><div class="donut-center"><div><strong id="donutValue">0%</strong><small class="muted">utilization</small></div></div></div>
+          <ul class="legend" id="legend"></ul>
+        </div>
+      </div>
+      <div class="glass panel hover-card">
+        <h2>By category</h2>
+        <div id="categoryBars"></div>
+        <ul class="legend inline">
+          <li><i style="background:var(--chart-allocated)"></i>Allocated</li><li><i style="background:var(--chart-available)"></i>Available</li><li><i style="background:var(--chart-other)"></i>Other</li>
+        </ul>
+      </div>
+      <div class="glass panel hover-card">
+        <h2>Assets by purchase year</h2>
+        <div class="cols" id="yearCols"></div>
+      </div>
+      <div class="glass panel hover-card">
+        <h2>Top asset holders</h2>
+        <ul class="mini-list" id="topHolders"></ul>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/reports.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Terraform downloaded providers and working directory
+**/.terraform/
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+
+# Local variable files
+**/terraform.tfvars
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Playwright test dependencies and generated reports
+tests/node_modules/
+tests/playwright-report/
+tests/test-results/
