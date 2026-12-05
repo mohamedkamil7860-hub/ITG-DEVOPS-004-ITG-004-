@@ -17,3 +17,8 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+
+# Playwright test dependencies and generated reports
+tests/node_modules/
+tests/playwright-report/
+tests/test-results/
