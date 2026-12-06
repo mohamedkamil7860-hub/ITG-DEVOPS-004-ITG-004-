@@ -493,8 +493,81 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .theme-toggle:hover { background: var(--surface-hover); transform: rotate(18deg); }
 .theme-toggle:focus-visible { outline: 2px solid var(--primary-2); outline-offset: 2px; }
 select option { background: var(--option-bg); color: var(--ink); }
+
 ::selection { background: var(--primary); color: #fff; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 @media print { :root[data-theme="dark"] { --ink: #111; --muted: #444; --line: #ccc; --surface: rgba(0,0,0,.05); } }
+
+
+/* ===== ITG-004 Cloud Team Footer ===== */
+
+.site-footer {
+  margin-top: 70px;
+  padding: 28px 20px;
+  background: rgba(15, 23, 42, 0.04);
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.footer-content {
+  max-width: 1200px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.footer-brand h3 {
+  margin: 0 0 5px;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.footer-brand p,
+.footer-team p {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.footer-team {
+  text-align: center;
+}
+
+.footer-team h4 {
+  margin: 5px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.footer-team span {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.footer-divider {
+  width: 1px;
+  height: 42px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.footer-copy {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .footer-content {
+    flex-direction: column;
+    text-align: center;
+    gap: 18px;
+  }
+
+  .footer-divider {
+    width: 60px;
+    height: 1px;
+  }
+}
